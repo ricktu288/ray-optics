@@ -48,7 +48,7 @@
     "jsdoc": "^4.0.4",
     "marked": "^15.0.3",
     "mathjax": "^3.2.2",
-    "sharp": "^0.35.4",
+    "sharp": "^0.35.5",
     "simple-git": "^4.0.2"
   },
   "scripts": {
