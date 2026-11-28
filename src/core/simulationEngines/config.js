@@ -45,7 +45,7 @@ const COMMON_PRIMITIVE_ENGINE_CONFIG = Object.freeze({
 export const DEFAULT_SIMULATION_ENGINE_CONFIGS = Object.freeze({
   primitiveCpu: Object.freeze({
     ...COMMON_PRIMITIVE_ENGINE_CONFIG,
-    timeBudgetMs: 200,
+    timeBudgetMs: 100,
     maxLocalIterations: 256,
   }),
   webgpu: Object.freeze({

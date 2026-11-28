@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { DEFAULT_SIMULATION_ENGINE_CONFIGS } from '../config.js';
 import CanvasRenderer from '../../CanvasRenderer.js';
 import FloatColorRenderer from '../../FloatColorRenderer.js';
 import { createDagEvaluator } from '../../formula/dag-evaluator.js';
@@ -647,7 +648,8 @@ class CpuSimulationEngine {
   }
 
   configure(config = {}) {
-    const timeBudgetMs = config.timeBudgetMs ?? 200;
+    const timeBudgetMs = config.timeBudgetMs ??
+      DEFAULT_SIMULATION_ENGINE_CONFIGS.primitiveCpu.timeBudgetMs;
     if (!Number.isFinite(timeBudgetMs) || timeBudgetMs <= 0) {
       throw new RangeError('timeBudgetMs must be positive and finite.');
     }

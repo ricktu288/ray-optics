@@ -48,7 +48,7 @@ describe('simulation engine configuration', () => {
 
   it('provides configurable scheduling, capacity, and atomic defaults', () => {
     expect(DEFAULT_SIMULATION_ENGINE_CONFIGS.primitiveCpu.timeBudgetMs)
-      .toBe(200);
+      .toBe(100);
     const webgpu = DEFAULT_SIMULATION_ENGINE_CONFIGS.webgpu;
     expect(webgpu.maxBvhDepth).toBeUndefined();
     expect(webgpu.maxBatchRayEvents).toBe(1048576);

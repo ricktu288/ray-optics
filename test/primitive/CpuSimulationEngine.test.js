@@ -208,7 +208,7 @@ describe('CpuSimulationEngine initial ray buffers', () => {
 
     expect(engine.numericEpsilon).toBe(Number.EPSILON);
     expect(engine.maxLocalIterations).toBe(256);
-    expect(engine.timeBudgetMs).toBe(200);
+    expect(engine.timeBudgetMs).toBe(100);
   });
 
   it('does not require a renderer for headless color simulations', () => {

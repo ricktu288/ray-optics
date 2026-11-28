@@ -34,7 +34,8 @@ import {
   summarizePrimitiveWorkload
 } from './simulationEngines/primitiveEngineSelection.js';
 import {
-  DEFAULT_PRIMITIVE_NUMERICAL_TOLERANCES
+  DEFAULT_PRIMITIVE_NUMERICAL_TOLERANCES,
+  DEFAULT_SIMULATION_ENGINE_CONFIGS
 } from './simulationEngines/config.js';
 import {
   getEffectiveRayPowerOptions
@@ -581,11 +582,13 @@ class PrimitiveBasedSimulator {
       do {
         const remainingMs = Math.max(1, timeLimitMs - durationMs);
         const advanceStart = monotonicNow();
+        const timeBudgetMs = job.engine.timeBudgetMs ??
+          DEFAULT_SIMULATION_ENGINE_CONFIGS.primitiveCpu.timeBudgetMs;
         update = await run.advance({
           timeBudgetMs: silent
-            ? Math.min(job.engine.timeBudgetMs ?? 200, remainingMs)
+            ? Math.min(timeBudgetMs, remainingMs)
             : this.enableTimer
-              ? (job.engine.timeBudgetMs ?? 200)
+              ? timeBudgetMs
               : Infinity,
         });
         durationMs += monotonicNow() - advanceStart;

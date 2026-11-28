@@ -123,7 +123,7 @@
     "simulationEngine": {
       "title": "引擎",
       "description": "选择负责光线追踪计算的模拟器引擎（CPU/GPU）。如需进行高性能模拟，可尝试实验性的非默认引擎。",
-      "legacyWarning": "这个模拟似乎要跑很久。您可以尝试[实验性的高性能引擎](#simulationEngineModal)。",
+      "legacyWarning": "这个模拟似乎跑得有点慢。建议您尝试[实验性的高性能引擎](#simulationEngineModal)。",
       "performanceWarning": "由于 GPU 性能会因平台和使用场景而有很大差异，我们鼓励您将使用体验与反馈分享至 [ray-optics@phydemo.app](/email)。"
     },
     "autoSyncUrl": {

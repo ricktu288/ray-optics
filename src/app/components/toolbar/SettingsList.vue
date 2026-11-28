@@ -377,8 +377,8 @@ export default {
       if (selectedEngine === 'webgpu' || selectedEngine === 'automatic') return true
 
       return activeEngineKind.value === 'default' &&
-        rayDensity.value > 1 &&
-        status.simulatorStatus.value.timeElapsed > 500
+        rayDensity.value > 0.2 &&
+        status.simulatorStatus.value.timeElapsed > 250
     })
 
     const engineWarningText = computed(() => {
