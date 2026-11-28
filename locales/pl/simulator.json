@@ -45,7 +45,7 @@
     },
     "importShapes": {
       "title": "Importuj kształty…",
-      "description": "Importuj kształty z pliku SVG jako elementy optyczne (zwierciadła, soczewki itp.)."
+      "description": "Importuj kształty z pliku SVG lub DXF jako elementy optyczne (zwierciadła, soczewki itp.)."
     }
   },
   "settings": {

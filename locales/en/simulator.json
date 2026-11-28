@@ -34,7 +34,7 @@
     },
     "importShapes": {
       "title": "Import shapes…",
-      "description": "Import shapes from an SVG file as optical components (mirrors, glass, etc.)."
+      "description": "Import shapes from an SVG or DXF file as optical components (mirrors, glass, etc.)."
     },
     "export": {
       "title": "Export as PNG/SVG…"
@@ -512,6 +512,8 @@
     "stats_one": "{{total}} path — {{closed}} closed / {{open}} open",
     "stats_other": "{{total}} paths — {{closed}} closed / {{open}} open",
     "strokeHeading": "Treat each stroke color as:",
+    "outlineHeading": "Treat each closed outline color as:",
+    "unpainted": "No color",
     "fillHeading": "Treat each fill color as:",
     "actions": {
       "ignore": "Ignore"

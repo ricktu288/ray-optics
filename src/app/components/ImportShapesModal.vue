@@ -28,6 +28,8 @@
             {{ errorMessage }}
           </div>
 
+          <div v-if="importWarning" class="alert alert-warning">{{ importWarning }}</div>
+
           <div v-if="parsedPaths.length > 0" class="row g-3 align-items-start">
             <div class="col-md-5 d-flex flex-column">
               <div v-if="fileName" class="form-text mb-2">
@@ -46,7 +48,7 @@
                     :d="pathSvgD[i]"
                     :stroke="previewStroke(p)"
                     :fill="previewFill(p)"
-                    :stroke-width="previewStrokeWidth"
+                    stroke-width="1.5"
                     vector-effect="non-scaling-stroke"
                   />
                 </svg>
@@ -62,76 +64,64 @@
             </div>
 
             <div class="col-md-7">
-              <div v-if="strokeColors.length > 0" class="mb-3">
-                <div class="form-label small fw-bold mb-2" v-text="$t('simulator:importShapesModal.strokeHeading')"></div>
-                <div
-                  v-for="entry in strokeColors"
-                  :key="'s-' + entry.key"
-                  class="d-flex align-items-center mb-2"
-                >
-                  <span class="color-swatch me-2" :style="{ backgroundColor: swatchCss(entry.color) }"></span>
-                  <span class="small me-2 font-monospace" :title="swatchLabel(entry)">{{ entry.key }}</span>
-                  <span class="small text-muted me-auto">×{{ entry.count }}</span>
-                  <select class="form-select form-select-sm w-auto" v-model="strokeActions[entry.key]">
-                    <option value="none" v-text="$t('simulator:importShapesModal.actions.ignore')"></option>
-                    <option value="CurveMirror" v-text="$t('main:meta.parentheses', { main: $t('main:tools.categories.mirror'), sub: $t('main:tools.CurveMirror.title') })"></option>
-                    <option value="CustomCurveSurface" v-text="$t('main:tools.CustomCurveSurface.title')"></option>
-                    <option value="Drawing" v-text="$t('main:tools.Drawing.title')"></option>
-                  </select>
-                </div>
-              </div>
-
-              <div v-if="fillColors.length > 0" class="mb-3">
-                <div class="form-label small fw-bold mb-2" v-text="$t('simulator:importShapesModal.fillHeading')"></div>
-                <div v-for="entry in fillColors" :key="'f-' + entry.key" class="mb-2">
+              <div v-for="group in colorGroups" :key="group.kind" class="mb-3">
+                <div class="form-label small fw-bold mb-2" v-text="$t(group.heading)"></div>
+                <div v-for="entry in group.entries" :key="entry.key" class="mb-2">
                   <div class="d-flex align-items-start">
                     <div class="d-flex align-items-center me-2 flex-shrink-0">
-                      <span class="color-swatch me-2" :style="{ backgroundColor: swatchCss(entry.color) }"></span>
-                      <span class="small me-2 font-monospace" :title="swatchLabel(entry)">{{ entry.key }}</span>
+                      <span v-if="entry.color" class="color-swatch me-2" :style="{ backgroundColor: swatchCss(entry.color) }"></span>
+                      <span class="small me-2 font-monospace" :title="entry.color ? swatchLabel(entry) : null">{{ entry.color ? entry.key : $t('simulator:importShapesModal.unpainted') }}</span>
                       <span class="small text-muted">×{{ entry.count }}</span>
                     </div>
                     <div class="import-fill-action-group d-flex flex-column align-items-start ms-auto min-w-0 flex-shrink-0">
-                      <select class="form-select form-select-sm w-auto" v-model="fillActions[entry.key].action">
+                      <select class="form-select form-select-sm w-auto" v-model="entry.action">
                         <option value="none" v-text="$t('simulator:importShapesModal.actions.ignore')"></option>
-                        <option value="CurveGlass" v-text="$t('main:meta.parentheses', { main: $t('main:tools.categories.glass'), sub: $t('main:tools.CurveGlass.title') })"></option>
-                        <option value="CurveGrinGlass" v-text="$t('main:tools.CurveGrinGlass.title')"></option>
+                        <template v-if="group.kind !== 'fills' && entry.color">
+                          <option value="CurveMirror" v-text="$t('main:meta.parentheses', { main: $t('main:tools.categories.mirror'), sub: $t('main:tools.CurveMirror.title') })"></option>
+                          <option value="CustomCurveSurface" v-text="$t('main:tools.CustomCurveSurface.title')"></option>
+                          <option value="Drawing" v-text="$t('main:tools.Drawing.title')"></option>
+                        </template>
+                        <template v-if="group.kind !== 'strokes'">
+                          <option value="CurveGlass" v-text="$t('main:meta.parentheses', { main: $t('main:tools.categories.glass'), sub: $t('main:tools.CurveGlass.title') })"></option>
+                          <option value="CurveGrinGlass" v-text="$t('main:tools.CurveGrinGlass.title')"></option>
+                        </template>
                       </select>
                       <div
-                        v-if="fillActions[entry.key].action === 'CurveGlass'"
+                        v-if="entry.action === 'CurveGlass'"
                         class="import-glass-params d-flex justify-content-start align-items-center flex-nowrap mt-1 gap-1"
                       >
-                    <template v-if="!simulateColors">
-                      <span class="small mb-0 text-nowrap">n=</span>
-                      <input
-                        type="number"
-                        class="form-control form-control-sm import-glass-num-input"
-                        min="0.5"
-                        max="5"
-                        v-model.number="fillActions[entry.key].refIndex"
-                        @keydown.stop
-                      >
-                    </template>
-                    <template v-else>
-                      <span class="small mb-0 text-nowrap">A=</span>
-                      <input
-                        type="number"
-                        class="form-control form-control-sm import-glass-num-input"
-                        min="0.5"
-                        max="5"
-                        v-model.number="fillActions[entry.key].refIndex"
-                        @keydown.stop
-                      >
-                      <span class="small mb-0 text-nowrap">,</span>
-                      <span class="small mb-0 text-nowrap">B=</span>
-                      <input
-                        type="number"
-                        class="form-control form-control-sm import-glass-b-input"
-                        min="0"
-                        v-model.number="fillActions[entry.key].cauchyB"
-                        @keydown.stop
-                      >
-                      <span class="small text-muted mb-0 text-nowrap">μm²</span>
-                    </template>
+                        <template v-if="!simulateColors">
+                          <span class="small mb-0 text-nowrap">n=</span>
+                          <input
+                            type="number"
+                            class="form-control form-control-sm import-glass-num-input"
+                            min="0.5"
+                            max="5"
+                            v-model.number="entry.refIndex"
+                            @keydown.stop
+                          >
+                        </template>
+                        <template v-else>
+                          <span class="small mb-0 text-nowrap">A=</span>
+                          <input
+                            type="number"
+                            class="form-control form-control-sm import-glass-num-input"
+                            min="0.5"
+                            max="5"
+                            v-model.number="entry.refIndex"
+                            @keydown.stop
+                          >
+                          <span class="small mb-0 text-nowrap">,</span>
+                          <span class="small mb-0 text-nowrap">B=</span>
+                          <input
+                            type="number"
+                            class="form-control form-control-sm import-glass-b-input"
+                            min="0"
+                            v-model.number="entry.cauchyB"
+                            @keydown.stop
+                          >
+                          <span class="small text-muted mb-0 text-nowrap">μm²</span>
+                        </template>
                       </div>
                     </div>
                   </div>
@@ -217,14 +207,14 @@
 /**
  * @module ImportShapesModal
  * @description The Vue component for the pop-up modal invoked by
- * File -> Import shapes. Lets the user pick a vector file (currently SVG)
+ * File -> Import shapes. Lets the user pick a vector file (SVG or DXF)
  * and choose how each distinct stroke / fill color becomes a scene object.
  */
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import * as bootstrap from 'bootstrap'
 import { app } from '../services/app.js'
-import { pathToSvgPathD } from '../utils/svgImport.js'
-import { collectShapeColors } from '../utils/shapeImport.js'
+import { computePathsBBox, pathToSvgPathD } from '../utils/svgImport.js'
+import { collectShapeColors, colorToKey, outlineKey } from '../utils/shapeImport.js'
 import { useSceneStore } from '../store/scene.js'
 import { vTooltipPopover } from '../directives/tooltip-popover'
 import InfoPopoverIcon from './InfoPopoverIcon.vue'
@@ -243,12 +233,17 @@ export default {
     const parsedPaths = ref([])
     const parsedViewBox = ref(null)
     const errorMessage = ref('')
+    const importWarning = ref('')
     const fileName = ref('')
 
-    const strokeColors = ref([])
-    const fillColors = ref([])
-    const strokeActions = reactive({})
-    const fillActions = reactive({})
+    const colorGroups = ref([])
+    const actions = computed(() => {
+      const maps = { strokes: {}, outlines: {}, fills: {} }
+      for (const group of colorGroups.value) {
+        for (const entry of group.entries) maps[group.kind][entry.key] = entry
+      }
+      return maps
+    })
 
     const scaleFactor = ref(1)
     const scaleStr = ref('1')
@@ -267,29 +262,13 @@ export default {
         const vb = parsedViewBox.value
         return `${vb.x} ${vb.y} ${vb.width} ${vb.height}`
       }
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-      for (const p of parsedPaths.value) {
-        const pts = [p.start, ...p.segments.map((s) => s.end)]
-        for (const pt of pts) {
-          if (!pt) continue
-          if (pt.x < minX) minX = pt.x
-          if (pt.y < minY) minY = pt.y
-          if (pt.x > maxX) maxX = pt.x
-          if (pt.y > maxY) maxY = pt.y
-        }
-      }
-      if (!isFinite(minX)) return null
+      const bounds = computePathsBBox(parsedPaths.value)
+      if (!bounds) return null
+      const { minX, minY, maxX, maxY } = bounds
       const w = Math.max(1e-3, maxX - minX)
       const h = Math.max(1e-3, maxY - minY)
       const pad = Math.max(w, h) * 0.05
       return `${minX - pad} ${minY - pad} ${w + 2 * pad} ${h + 2 * pad}`
-    })
-
-    const previewStrokeWidth = computed(() => {
-      if (!previewViewBox.value) return 1
-      const parts = previewViewBox.value.split(/\s+/).map(parseFloat)
-      const dim = Math.max(parts[2] || 1, parts[3] || 1)
-      return Math.max(1, dim * 0.002)
     })
 
     const pathSvgD = computed(() => parsedPaths.value.map((p) => pathToSvgPathD(p)))
@@ -306,24 +285,22 @@ export default {
       return a < 1 ? `${entry.key} (alpha=${a.toFixed(2)})` : entry.key
     }
 
-    const canImport = computed(() => {
-      if (parsedPaths.value.length === 0) return false
-      const anyStroke = Object.values(strokeActions).some((v) => v && v !== 'none')
-      const anyFill = Object.values(fillActions).some((v) => v && v.action && v.action !== 'none')
-      return anyStroke || anyFill
-    })
+    const canImport = computed(() => colorGroups.value.some(group =>
+      group.entries.some(entry => entry.action !== 'none')))
 
     const previewStroke = (p) => {
       if (!p.stroke) return 'none'
-      const cfg = strokeActions[colorKey(p.stroke)]
-      const opacity = cfg && cfg !== 'none' ? 1 : 0.2
-      return previewColorCss(p.stroke, opacity)
+      const entry = p.closed && !p.fill
+        ? actions.value.outlines[outlineKey(p)]
+        : actions.value.strokes[colorToKey(p.stroke)]
+      return previewColorCss(p.stroke, entry.action === 'none' ? 0.2 : 1)
     }
     const previewFill = (p) => {
-      if (!p.closed || !p.fill) return 'none'
-      const cfg = fillActions[colorKey(p.fill)]
-      const opacity = cfg && cfg.action && cfg.action !== 'none' ? 0.35 : 0.08
-      return previewColorCss(p.fill, opacity)
+      if (!p.closed) return 'none'
+      const entry = p.fill ? actions.value.fills[colorToKey(p.fill)] : actions.value.outlines[outlineKey(p)]
+      const isGlass = entry.action === 'CurveGlass' || entry.action === 'CurveGrinGlass'
+      if (!isGlass && !p.fill) return 'none'
+      return previewColorCss(p.fill ?? p.stroke ?? { r: 0, g: 0, b: 0 }, isGlass ? 0.35 : 0.08)
     }
     const previewColorCss = (c, alpha) => {
       if (!c) return 'rgba(0,0,0,0)'
@@ -332,23 +309,13 @@ export default {
       const b = Math.round((c.b || 0) * 255)
       return `rgba(${r}, ${g}, ${b}, ${alpha * (c.a ?? 1)})`
     }
-    const colorKey = (c) => {
-      if (!c) return null
-      const r = Math.round(((c.r ?? 0) < 0 ? 0 : (c.r ?? 0) > 1 ? 1 : (c.r ?? 0)) * 255)
-      const g = Math.round(((c.g ?? 0) < 0 ? 0 : (c.g ?? 0) > 1 ? 1 : (c.g ?? 0)) * 255)
-      const b = Math.round(((c.b ?? 0) < 0 ? 0 : (c.b ?? 0) > 1 ? 1 : (c.b ?? 0)) * 255)
-      return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')
-    }
-
     const reset = () => {
       parsedPaths.value = []
       parsedViewBox.value = null
       errorMessage.value = ''
+      importWarning.value = ''
       fileName.value = ''
-      strokeColors.value = []
-      fillColors.value = []
-      for (const k of Object.keys(strokeActions)) delete strokeActions[k]
-      for (const k of Object.keys(fillActions)) delete fillActions[k]
+      colorGroups.value = []
     }
 
     const syncScaleStr = () => {
@@ -393,13 +360,14 @@ export default {
     }
 
     /**
-     * Accept a parsed SVG result (from app.js's file-picker flow) and set
+     * Accept a parsed shape result (from app.js's file-picker flow) and set
      * up the modal's reactive state. Called via the `importShapes:open`
      * custom event so the menu item never has to know about this component.
      */
     const applyParseResult = (result, incomingFileName) => {
       reset()
       fileName.value = incomingFileName || ''
+      importWarning.value = result?.warning || ''
       if (result && result.error) {
         errorMessage.value = result.error
         return
@@ -408,17 +376,27 @@ export default {
       parsedPaths.value = paths
       parsedViewBox.value = (result && result.viewBox) || null
       if (paths.length === 0) {
-        errorMessage.value = 'No supported geometry found in the SVG.'
+        errorMessage.value = 'No supported geometry found in the file.'
         return
       }
       const colors = collectShapeColors(paths)
-      strokeColors.value = colors.strokes
-      fillColors.value = colors.fills
-      // Most-used color becomes the primary target; all others default to
-      // "ignore" so decorative strokes/fills don't silently explode into
-      // hundreds of scene objects.
-      colors.strokes.forEach((s, i) => { strokeActions[s.key] = defaultStrokeAction(s, i) })
-      colors.fills.forEach((f, i) => { fillActions[f.key] = defaultFillAction(f, i) })
+      for (const [kind, heading] of [
+        ['strokes', 'strokeHeading'], ['outlines', 'outlineHeading'], ['fills', 'fillHeading'],
+      ]) {
+        const entries = colors[kind]
+        if (!entries.length) continue
+        for (const [i, entry] of entries.entries()) {
+          entry.action = 'none'
+          if (kind === 'fills' && i === 0) entry.action = 'CurveGlass'
+          if (kind !== 'fills' && entry.color) {
+            if (result.format === 'dxf') entry.action = 'Drawing'
+            else if (entry.key === colors.primaryStroke) entry.action = 'CurveMirror'
+          }
+          entry.refIndex = 1.5
+          entry.cauchyB = 0.004
+        }
+        colorGroups.value.push({ kind, heading: 'simulator:importShapesModal.' + heading, entries })
+      }
       resetPosition()
     }
 
@@ -426,22 +404,14 @@ export default {
       if (!canImport.value) return
       commitScale()
       commitOffsetPair()
-      const strokeMap = {}
-      for (const key of Object.keys(strokeActions)) {
-        strokeMap[key] = { action: strokeActions[key] }
-      }
-      const fillMap = {}
-      for (const key of Object.keys(fillActions)) {
-        const v = fillActions[key]
-        fillMap[key] = { action: v.action, refIndex: v.refIndex, cauchyB: v.cauchyB }
-      }
       app.importShapes(parsedPaths.value, {
         scale: scaleFactor.value || 1,
         offsetX: offsetX.value || 0,
         offsetY: offsetY.value || 0,
         tolerance: tolerance.value != null ? tolerance.value : 0.1,
-        strokeActions: strokeMap,
-        fillActions: fillMap,
+        strokeActions: actions.value.strokes,
+        outlineActions: actions.value.outlines,
+        fillActions: actions.value.fills,
         groupInHandle: groupInHandle.value,
         sourceFileName: fileName.value || '',
       })
@@ -483,14 +453,11 @@ export default {
       isModalOpen,
       parsedPaths,
       previewViewBox,
-      previewStrokeWidth,
       pathSvgD,
       errorMessage,
+      importWarning,
       fileName,
-      strokeColors,
-      fillColors,
-      strokeActions,
-      fillActions,
+      colorGroups,
       scaleFactor,
       scaleStr,
       commitScale,
@@ -513,20 +480,6 @@ export default {
       resetPosition,
       simulateColors: sceneStore.simulateColors,
     }
-  }
-}
-
-/** Top-ranked stroke color becomes a Bezier mirror; all others ignored. */
-function defaultStrokeAction(_entry, index) {
-  return index === 0 ? 'CurveMirror' : 'none'
-}
-
-/** Top-ranked fill color becomes a Bezier glass; all others ignored. */
-function defaultFillAction(_entry, index) {
-  return {
-    action: index === 0 ? 'CurveGlass' : 'none',
-    refIndex: 1.5,
-    cauchyB: 0.004,
   }
 }
 

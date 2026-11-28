@@ -45,7 +45,7 @@
     },
     "importShapes": {
       "title": "Importar formas…",
-      "description": "Importar formas de um arquivo SVG como componentes ópticos (espelhos, vidro, etc.)."
+      "description": "Importar formas de um arquivo SVG ou DXF como componentes ópticos (espelhos, vidro, etc.)."
     }
   },
   "settings": {

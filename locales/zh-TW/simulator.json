@@ -34,7 +34,7 @@
     },
     "importShapes": {
       "title": "匯入形狀…",
-      "description": "從 SVG 檔案匯入形狀作為光學元件（鏡子、透光物等）。"
+      "description": "從 SVG 或 DXF 檔案匯入形狀作為光學元件（鏡子、透光物等）。"
     },
     "export": {
       "title": "匯出為PNG/SVG…"
@@ -511,6 +511,8 @@
     "title": "匯入形狀",
     "stats": "{{total}} 條路徑 — {{closed}} 條封閉 / {{open}} 條開放",
     "strokeHeading": "將每個邊框顏色視為：",
+    "outlineHeading": "將每個封閉輪廓顏色視為：",
+    "unpainted": "無顏色",
     "fillHeading": "將每個填充顏色視為：",
     "actions": {
       "ignore": "忽略"

@@ -66,41 +66,36 @@ export function colorToKey(color) {
   return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
-/**
- * Collect the distinct stroke / fill color keys used by a list of parsed
- * paths, keeping an exemplar `{r, g, b, a}` for each so the UI can show a
- * proper swatch and (later) apply reversal if needed. Fill colors are only
- * collected for closed paths, since open paths don't receive a fill in the
- * importer.
- *
- * Entries are sorted by usage count, most-used first. Ties keep their
- * insertion order (i.e. the order in which colors were first seen).
- *
- * @param {Array<{stroke: any, fill: any, closed: boolean}>} paths
- * @returns {{strokes: Array<{key: string, color: {r:number,g:number,b:number,a:number}, count: number}>, fills: Array<{key: string, color: {r:number,g:number,b:number,a:number}, count: number}>}}
- */
+// Closed paths without paint still have geometry that can define glass.
+export function outlineKey(path) {
+  return colorToKey(path.stroke) ?? 'unpainted';
+}
+
+/** Group unfilled closed outlines separately so their material can be chosen
+ * independently of open strokes or SVG fills of the same color. */
 export function collectShapeColors(paths) {
   const strokes = new Map();
   const fills = new Map();
-  let order = 0;
-  for (const path of paths || []) {
-    if (path.stroke) {
-      const key = colorToKey(path.stroke);
-      if (!strokes.has(key)) strokes.set(key, { key, color: { ...path.stroke }, count: 0, _order: order++ });
-      strokes.get(key).count++;
-    }
-    if (path.fill && path.closed) {
-      const key = colorToKey(path.fill);
-      if (!fills.has(key)) fills.set(key, { key, color: { ...path.fill }, count: 0, _order: order++ });
-      fills.get(key).count++;
-    }
+  const outlines = new Map();
+  const strokeCounts = new Map();
+
+  function count(group, key, color) {
+    if (!group.has(key)) group.set(key, { key, color, count: 0 });
+    group.get(key).count++;
   }
-  const byCountDesc = (a, b) => (b.count - a.count) || (a._order - b._order);
-  const strip = ({ _order, ...rest }) => rest;
-  return {
-    strokes: [...strokes.values()].sort(byCountDesc).map(strip),
-    fills: [...fills.values()].sort(byCountDesc).map(strip),
-  };
+  for (const path of paths) {
+    const key = colorToKey(path.stroke);
+    if (path.stroke) strokeCounts.set(key, (strokeCounts.get(key) || 0) + 1);
+    if (path.closed && !path.fill) {
+      count(outlines, outlineKey(path), path.stroke);
+    } else if (path.stroke) {
+      count(strokes, key, path.stroke);
+    }
+    if (path.closed && path.fill) count(fills, colorToKey(path.fill), path.fill);
+  }
+  const ranked = group => [...group.values()].sort((a, b) => b.count - a.count);
+  const primaryStroke = [...strokeCounts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return { strokes: ranked(strokes), fills: ranked(fills), outlines: ranked(outlines), primaryStroke };
 }
 
 /** Relative luminance per ITU-R BT.709 of a normalized RGB color. */
@@ -342,7 +337,7 @@ export function prepareImportedPaths(paths, opts) {
  * Turn simplified scene-space paths into constructor payloads for scene objects.
  *
  * @param {Array} simplifiedPaths - Output of {@link prepareImportedPaths}.
- * @param {{tolerance: number, strokeActions: Object<string, {action: string}>, fillActions: Object<string, {action: string, refIndex: (number|undefined), cauchyB: (number|undefined)}>, backgroundColor: ({r:number,g:number,b:number,a:(number|undefined)}|null)}} opts
+ * @param {{tolerance: number, strokeActions: Object<string, {action: string}>, outlineActions: (Object|undefined), fillActions: Object<string, {action: string, refIndex: (number|undefined), cauchyB: (number|undefined)}>, backgroundColor: ({r:number,g:number,b:number,a:(number|undefined)}|null)}} opts
  * @returns {Array<{ type: string, props: Object }>}
  */
 export function buildImportedObjectSpecs(simplifiedPaths, opts) {
@@ -359,9 +354,10 @@ export function buildImportedObjectSpecs(simplifiedPaths, opts) {
   for (const path of simplifiedPaths) {
     if (!path || !path.segments || path.segments.length < 1) continue;
 
+    const outlineCfg = path.closed && !path.fill ? opts.outlineActions?.[outlineKey(path)] : null;
     if (path.stroke) {
       const strokeKey = colorToKey(path.stroke);
-      const strokeCfg = strokeActions[strokeKey];
+      const strokeCfg = outlineCfg ?? strokeActions[strokeKey];
       const strokeAction = strokeCfg ? strokeCfg.action : 'none';
 
       if (strokeAction === 'CurveMirror' || strokeAction === 'CustomCurveSurface') {
@@ -424,37 +420,21 @@ export function buildImportedObjectSpecs(simplifiedPaths, opts) {
       }
     }
 
-    if (path.closed && path.fill) {
-      const fillKey = colorToKey(path.fill);
-      const fillCfg = fillActions[fillKey];
-      const fillAction = fillCfg ? fillCfg.action : 'none';
-
-      if (fillAction === 'CurveGlass') {
-        const pts = buildCurvePoints(path.start, path.segments, true);
-        if (pts.length >= 2) {
-          const props = {
-            points: pts,
-            notDone: false,
-          };
-          if (path.sourceId) props.name = path.sourceId;
-          if (Number.isFinite(fillCfg.refIndex)) props.refIndex = fillCfg.refIndex;
-          if (Number.isFinite(fillCfg.cauchyB)) props.cauchyB = fillCfg.cauchyB;
-          specs.push({ type: 'CurveGlass', props });
-        }
-      } else if (fillAction === 'CurveGrinGlass') {
-        const pts = buildCurvePoints(path.start, path.segments, true);
-        if (pts.length >= 2) {
-          const props = {
-            points: pts,
-            notDone: false,
-          };
-          if (path.sourceId) props.name = path.sourceId;
-          specs.push({
-            type: 'CurveGrinGlass',
-            props,
-          });
-        }
+    const fillCfg = path.fill ? fillActions[colorToKey(path.fill)] : outlineCfg;
+    if (path.closed && (fillCfg?.action === 'CurveGlass' || fillCfg?.action === 'CurveGrinGlass')) {
+      const points = buildCurvePoints(path.start, path.segments, true);
+      // A single cubic can enclose an area with one anchor and two controls.
+      if (points.length === 1) {
+        const { a1, c1, c2 } = points[0];
+        if ((c1.x - a1.x) * (c2.y - a1.y) === (c1.y - a1.y) * (c2.x - a1.x)) continue;
       }
+      const props = { points, notDone: false };
+      if (path.sourceId) props.name = path.sourceId;
+      if (fillCfg.action === 'CurveGlass') {
+        if (Number.isFinite(fillCfg.refIndex)) props.refIndex = fillCfg.refIndex;
+        if (Number.isFinite(fillCfg.cauchyB)) props.cauchyB = fillCfg.cauchyB;
+      }
+      specs.push({ type: fillCfg.action, props });
     }
   }
 

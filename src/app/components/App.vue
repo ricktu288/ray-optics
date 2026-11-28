@@ -32,7 +32,7 @@
   <SimulationEngineModal />
 
   <input type="file" id="openfile" style="display:none">
-  <input type="file" id="importShapesFile" accept=".svg,image/svg+xml" style="display:none">
+  <input type="file" id="importShapesFile" accept=".svg,.dxf,image/svg+xml" style="display:none">
 </template>
 
 <script>

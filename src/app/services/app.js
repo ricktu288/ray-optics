@@ -900,7 +900,7 @@ function initAppService() {
   };
 
   // "Import shapes…" follows the same direct-file-picker flow as "Open": the
-  // menu item triggers the hidden <input>, and once the user chooses an SVG
+  // menu item triggers the hidden <input>, and once the user chooses a vector file
   // we parse it and hand the result off to the modal via a custom DOM event.
   // The modal opens itself in response — so the menu click never needs to
   // worry about modal wiring.
@@ -915,7 +915,7 @@ function initAppService() {
     let result;
     try {
       const text = await file.text();
-      result = parseShapesFile(text);
+      result = parseShapesFile(text, file.name);
     } catch (e) {
       result = { paths: [], viewBox: null, error: 'Failed to read file: ' + e.message };
     }
@@ -1539,9 +1539,10 @@ function computeImportShapesDefaults(paths) {
  *   Mapping from stroke-color key (e.g. `'#ff0000'`) to the chosen action.
  * @param {Object<string, {action: string, refIndex: (number|undefined), cauchyB: (number|undefined)}>} [options.fillActions]
  *   Mapping from fill-color key to the chosen action and per-color glass parameters.
+ * @param {Object} [options.outlineActions] - Actions for closed unfilled paths, keyed by stroke color or 'unpainted'.
  * @param {boolean} [options.groupInHandle=true]
  * @param {string} [options.sourceFileName=''] - When grouping in a handle, sets
- *   the handle's display name (e.g. the imported SVG filename).
+ *   the handle's display name (e.g. the imported filename).
  * @returns {{createdCount: number, handleIndex: (number|null)}}
  */
 function importShapes(paths, options) {

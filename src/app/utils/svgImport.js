@@ -61,6 +61,8 @@
  * by the RGB portion only, per the user-facing requirement.
  */
 
+import { parseDxf } from './dxfImport.js';
+
 /** Maximum recursion depth for subdividing an arc piece to meet tolerance. */
 const ARC_MAX_SUBDIV = 12;
 
@@ -125,21 +127,15 @@ export function parseSvg(svgString) {
   return result;
 }
 
-/**
- * Same as {@link parseSvg}; named for callers that treat the input as a generic
- * "vector shapes" file (currently always SVG).
- * @param {string} svgString
- * @returns {{paths: Array<ParsedPath>, viewBox: ({x:number,y:number,width:number,height:number}|null), error: (string|null)}}
- */
-export function parseShapesFile(svgString) {
-  return parseSvg(svgString);
+/** Read vector geometry in its native drawing units, before scene placement. */
+export function parseShapesFile(text, filename = '') {
+  return /\.dxf$/i.test(filename) ? parseDxf(text) : parseSvg(text);
 }
 
 /**
  * Compute a bounding box for a preview. Straight and cubic segments use
- * their control hulls (which always contain the true curve); arc segments
- * are sampled at a fixed number of equal-angle steps, which overestimates
- * only by a negligible amount.
+ * their control hulls. For arcs, include each coordinate extremum within
+ * the swept angle so a full circle also has its exact bounds.
  * @param {Array<ParsedPath>} paths
  * @returns {({minX:number,minY:number,maxX:number,maxY:number}|null)}
  */
@@ -158,12 +154,14 @@ export function computePathsBBox(paths) {
     push(p.start);
     for (const s of p.segments) {
       if (s.type === 'A') {
-        // Sample the arc + include the 4 axis-aligned extrema in case they
-        // fall inside [theta0, theta1].
-        const samples = 17;
-        for (let i = 0; i <= samples; i++) {
-          const t = s.theta0 + (s.theta1 - s.theta0) * (i / samples);
-          push(evalArc(s, t));
+        // Each coordinate is u*cos(t) + v*sin(t) plus a constant. Its
+        // derivative vanishes at atan2(v, u) and every half turn thereafter.
+        const lo = Math.min(s.theta0, s.theta1);
+        const hi = Math.max(s.theta0, s.theta1);
+        for (const base of [Math.atan2(s.mat.b, s.mat.a), Math.atan2(s.mat.d, s.mat.c)]) {
+          const first = base + Math.ceil((lo - base) / Math.PI) * Math.PI;
+          if (first <= hi) push(evalArc(s, first));
+          if (first + Math.PI <= hi) push(evalArc(s, first + Math.PI));
         }
         push(s.end);
       } else {
