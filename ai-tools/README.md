@@ -1,7 +1,15 @@
-# `ai-tools`
+# Using AI with Ray Optics
 
-This folder contains the instruction and knowledge files for the "Ray Optics Coder" chatbot, which can help users write modules and integration scripts.
+## Using your chatbot
 
-The official version of the chatbot is available [here](https://chatgpt.com/g/g-6777588b53708191b66722e353e95125-ray-optics-coder) on ChatGPT. The files in this folder can also be used to set up your own chatbot.
+1. Share the URL of this page with your chatbot and ask it to read the page and the linked references for your task. If your chatbot cannot open links, paste the relevant text into the chat.
+2. Describe the scene, optical module, or integration script you want. To edit an existing scene or module, include its JSON from the simulator's **Code** tab.
+3. For scenes and modules, open the simulator sidebar, select **Code**, and paste the generated scene JSON into the editor. Save a copy of any scene you want to keep before replacing its JSON.
 
-If you are familar with prompt engineering, you may help us improve the chatbot by editing the instruction and knowledge files and submitting pull requests.
+## Instructions for AI agents
+
+Start with [the instructions](instructions.md), then read the references for your task.
+
+- For scenes, use the [optical object reference](knowledge/objects.md).
+- For modules, use the [module reference](knowledge/module.md) alongside the optical object reference.
+- For scripts that call the simulator, use the [integration tools reference](knowledge/integrations.md) alongside the optical object reference.

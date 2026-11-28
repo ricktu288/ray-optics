@@ -18,8 +18,8 @@
   <div id="sidebar" :class="{ 'sidebar-visible': showSidebar }" :style="{ width: sidebarWidth + 'px' }" :data-width="sidebarWidth">
     <div id="sidebarMobileHeightDiff" class="d-none d-lg-block sidebar-mobile-height-diff"></div>
     <div id="jsonEditorContainer">
-      <div class="sidebar-tabs" role="tablist" aria-label="Sidebar tabs">
-        <div class="sidebar-tabs-left">
+      <div class="sidebar-tabs">
+        <div class="sidebar-tabs-left" role="tablist" aria-label="Sidebar tabs">
           <button
             type="button"
             class="sidebar-tab"
@@ -40,17 +40,16 @@
           >
             {{ $t('simulator:sidebar.tabs.code') }}
           </button>
-          <button
-            type="button"
-            class="sidebar-tab"
-            :class="{ active: activeTab === 'ai' }"
-            role="tab"
-            :aria-selected="activeTab === 'ai'"
-            @click="setActiveTab('ai')"
-          >
-            {{ $t('simulator:sidebar.tabs.ai') }}
-          </button>
         </div>
+
+        <a
+          class="sidebar-ai-link"
+          href="https://github.com/ricktu288/ray-optics/tree/master/ai-tools"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{ $t('simulator:sidebar.usingAI') }}
+        </a>
 
         <button
           type="button"
@@ -69,7 +68,6 @@
         <!-- Keep VisualTab alive while the drawer is open (tab switches); unmount when collapsed to save work. -->
         <VisualTab v-if="showSidebar" v-show="activeTab === 'visual'" />
         <div id="jsonEditor" v-show="activeTab === 'code'"></div>
-        <AITab v-show="activeTab === 'ai'" />
       </div>
     </div>
     <div 
@@ -109,11 +107,10 @@ import { usePreferencesStore } from '../store/preferences'
 import { toRef, ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { jsonEditorService } from '../services/jsonEditor'
 import VisualTab from './sidebar/VisualTab.vue'
-import AITab from './sidebar/AITab.vue'
 
 export default {
   name: 'Sidebar',
-  components: { VisualTab, AITab },
+  components: { VisualTab },
   setup() {
     const preferences = usePreferencesStore()
     const sidebarWidth = toRef(preferences, 'sidebarWidth')
@@ -363,6 +360,30 @@ export default {
 .sidebar-tabs-left {
   display: flex;
   gap: 4px;
+}
+
+.sidebar-ai-link {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 2px 0 2px 5px;
+  color: rgba(255, 255, 255, 0.60);
+  font-size: 12px;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-ai-link:hover,
+.sidebar-ai-link:focus-visible {
+  background: rgba(60, 65, 70, 0.32);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.sidebar-ai-link:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.22);
+  outline-offset: 2px;
 }
 
 .sidebar-collapse-btn {

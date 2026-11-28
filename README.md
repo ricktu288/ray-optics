@@ -37,6 +37,8 @@ A web app for creating and simulating 2D geometric optical scenes, with a galler
 - [About](https://phydemo.app/ray-optics/about)
 - [Run Locally](https://github.com/ricktu288/ray-optics/blob/master/run-locally/README.md)
 
+If you use an AI agent to create or edit scenes, write optical modules, or call the simulator from a script, point it to the [AI agent guide](ai-tools/README.md).
+
 ## Cite this project
 
 If you use this project in your research, please cite it according to the following instruction depending on the version you are using.
