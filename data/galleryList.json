@@ -530,6 +530,20 @@
         "contributors": [
           "Zain Kalim"
         ]
+      },
+      {
+        "id": "green-mirror-tunnel",
+        "beta": true,
+        "contributors": [
+          "Zain Kalim"
+        ]
+      },
+      {
+        "id": "emission-spectra-of-gas-lamps",
+        "beta": true,
+        "contributors": [
+          "Zain Kalim"
+        ]
       }
     ]
   }

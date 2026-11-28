@@ -614,6 +614,26 @@
       "targetismagnifiedcro": "标靶已放大，\n可见十字线，\n影像上下颠倒",
       "targetismagnifiedcro1": "标靶已放大，\n可见十字线，\n影像方向已校正",
       "riflescope": "步枪瞄准镜"
+    },
+    "greenMirrorTunnel": {
+      "title": "绿色镜子隧道",
+      "description": "普通钠钙玻璃镜吸收的绿光比其他波长的光略少，因此反射的影像会略带绿色。观察两面相对的镜子之间的成像时，这种现象最为明显。",
+      "mirror1": "镜子 1",
+      "mirror2": "镜子 2",
+      "light": "光",
+      "thegreenmirrortunnel": "绿色镜子隧道效果",
+      "instandardsodalimemi": "普通钠钙玻璃镜会在反射面上覆盖一层玻璃，\n用来保护反射面。\n\n每次反射时，反射面和玻璃\n都会吸收少量的光。\n\n由于玻璃中含有杂质，绿光被吸收得略少，\n因此反射的影像会略带绿色。\n\n在镜子隧道中，光会来回反射多次，\n使绿色更加明显。",
+      "reflectivesurface": "反射面",
+      "glass1": "玻璃"
+    },
+    "emissionSpectraOfGasLamps": {
+      "title": "气体放电灯的发射光谱",
+      "description": "电流通过某些气体时，气体会发光。每种气体都有独特的发射光谱，本模拟展示其中三个例子。",
+      "hydrogen": "氢",
+      "neon": "氖",
+      "mercury": "汞",
+      "whenanelectriccurren": "电流通过某些气体时，气体会发光。\n\n每种气体都有独特的发射光谱。",
+      "spectroscope": "光谱仪"
     }
   }
 }

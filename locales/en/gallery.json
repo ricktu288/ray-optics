@@ -615,6 +615,26 @@
       "targetismagnifiedcro": "Target is magnified,\ncrosshair is visible,\nupside down",
       "targetismagnifiedcro1": "Target is magnified,\ncrosshair is visible,\norientation is corrected",
       "riflescope": "Rifle Scope "
+    },
+    "greenMirrorTunnel": {
+      "title": "Green Mirror Tunnel",
+      "description": "In standard soda-lime mirrors, green light is absorbed slightly less than other wavelengths, causing a green tint. The effect is most noticeable when looking between 2 mirrors facing each other.",
+      "mirror1": "Mirror 1",
+      "mirror2": "Mirror 2",
+      "light": "Light",
+      "thegreenmirrortunnel": "The Green Mirror Tunnel Effect",
+      "instandardsodalimemi": "In standard soda-lime mirrors, a layer of glass is \nplaced over the reflective surface as protection.\n\nWith each reflection, a small amount of light is\nabsorbed by the reflector and glass. \n\nDue to impurities in the glass, green is absorbed slightly \nless, leading to a green tint. \n\nIt is especially noticeable in a mirror tunnel, where\nmany reflections occur and the effect becomes much\nmore visible.",
+      "reflectivesurface": "Reflective Surface",
+      "glass1": "Glass"
+    },
+    "emissionSpectraOfGasLamps": {
+      "title": "Emission Spectra Of Gas Lamps",
+      "description": "When an electric current is run through certain gases, it can emit light. Each gas has their own unique emission spectrum, with 3 examples shown.",
+      "hydrogen": "Hydrogen",
+      "neon": "Neon",
+      "mercury": "Mercury",
+      "whenanelectriccurren": "When an electric current is run\nthrough certain gases, it can produce light.\n\nEach gas has its own distinct light\nemission spectrum.",
+      "spectroscope": "Spectroscope"
     }
   }
 }

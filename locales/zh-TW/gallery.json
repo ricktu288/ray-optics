@@ -614,6 +614,26 @@
       "targetismagnifiedcro": "標靶已放大，\n可見十字絲，\n影像上下顛倒",
       "targetismagnifiedcro1": "標靶已放大，\n可見十字絲，\n影像方向已校正",
       "riflescope": "步槍瞄準鏡"
+    },
+    "greenMirrorTunnel": {
+      "title": "綠色鏡子隧道",
+      "description": "一般的鈉鈣玻璃鏡吸收的綠光比其他波長的光略少，因此反射影像會略帶綠色。觀察面對面的鏡子之間的成像時，這種現象最為明顯。",
+      "mirror1": "鏡子 1",
+      "mirror2": "鏡子 2",
+      "light": "光",
+      "thegreenmirrortunnel": "綠色鏡子隧道效果",
+      "instandardsodalimemi": "一般的鈉鈣玻璃鏡會在反射面上覆蓋一層玻璃，\n用來保護反射面。\n\n每次反射時，反射面和玻璃\n都會吸收少量的光。\n\n由於玻璃中含有雜質，綠光被吸收得略少，\n因此反射影像會略帶綠色。\n\n在鏡子隧道中，光會來回反射多次，\n使綠色更加明顯。",
+      "reflectivesurface": "反射面",
+      "glass1": "玻璃"
+    },
+    "emissionSpectraOfGasLamps": {
+      "title": "氣體放電燈的發射光譜",
+      "description": "電流通過某些氣體時，氣體會發光。每種氣體都有獨特的發射光譜，本模擬展示其中三個例子。",
+      "hydrogen": "氫",
+      "neon": "氖",
+      "mercury": "汞",
+      "whenanelectriccurren": "電流通過某些氣體時，氣體會發光。\n\n每種氣體都有獨特的發射光譜。",
+      "spectroscope": "光譜儀"
     }
   }
 }
