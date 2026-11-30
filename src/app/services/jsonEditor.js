@@ -188,6 +188,13 @@ class JsonEditorService {
       this.aceEditor.session.setValue(content)
     }
   }
+
+  restoreDraft(content) {
+    if (!this.aceEditor) return
+    clearTimeout(this.debounceTimer)
+    this.updateContent(content, undefined, true)
+    this.isSynced = false
+  }
 }
 
 // Export a singleton instance

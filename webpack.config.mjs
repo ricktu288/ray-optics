@@ -63,6 +63,11 @@ export default (env, argv) => {
     module: {
       rules: [
         {
+          test: /\.md$/,
+          include: path.resolve('ai-tools'),
+          type: 'asset/source',
+        },
+        {
           test: /\.vue$/,
           use: 'vue-loader'
         },

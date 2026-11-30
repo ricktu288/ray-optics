@@ -40,16 +40,17 @@
           >
             {{ $t('simulator:sidebar.tabs.code') }}
           </button>
+          <button
+            type="button"
+            class="sidebar-tab"
+            :class="{ active: activeTab === 'ai' }"
+            role="tab"
+            :aria-selected="activeTab === 'ai'"
+            @click="setActiveTab('ai')"
+          >
+            AI
+          </button>
         </div>
-
-        <a
-          class="sidebar-ai-link"
-          href="https://github.com/ricktu288/ray-optics/tree/master/ai-tools"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {{ $t('simulator:sidebar.usingAI') }}
-        </a>
 
         <button
           type="button"
@@ -68,6 +69,7 @@
         <!-- Keep VisualTab alive while the drawer is open (tab switches); unmount when collapsed to save work. -->
         <VisualTab v-if="showSidebar" v-show="activeTab === 'visual'" />
         <div id="jsonEditor" v-show="activeTab === 'code'"></div>
+        <AiTab v-if="aiOpened" v-show="showSidebar && activeTab === 'ai'" />
       </div>
     </div>
     <div 
@@ -104,18 +106,19 @@
  * @description The Vue component for the sidebar containing the JSON editor.
  */
 import { usePreferencesStore } from '../store/preferences'
-import { toRef, ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { defineAsyncComponent, toRef, ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { jsonEditorService } from '../services/jsonEditor'
 import VisualTab from './sidebar/VisualTab.vue'
 
 export default {
   name: 'Sidebar',
-  components: { VisualTab },
+  components: { VisualTab, AiTab: defineAsyncComponent(() => import('./sidebar/AiTab.vue')) },
   setup() {
     const preferences = usePreferencesStore()
     const sidebarWidth = toRef(preferences, 'sidebarWidth')
     const showSidebar = toRef(preferences, 'showSidebar')
     const activeTab = toRef(preferences, 'sidebarTab')
+    const aiOpened = ref(activeTab.value === 'ai')
     
     const isResizing = ref(false)
     const startX = ref(0)
@@ -243,6 +246,7 @@ export default {
     }
 
     watch(activeTab, (tab) => {
+      if (tab === 'ai') aiOpened.value = true
       if (tab === 'code') {
         resizeAceSoon()
       }
@@ -303,6 +307,7 @@ export default {
       showSidebar,
       sidebarWidth,
       activeTab,
+      aiOpened,
       expandHintPeek,
       startResize,
       hideSidebar,
@@ -340,6 +345,7 @@ export default {
 #jsonEditorContainer {
   width: 100%;
   flex-grow: 1;
+  min-height: 0;
   background-color:rgba(45, 51, 57,0.8);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
@@ -360,30 +366,6 @@ export default {
 .sidebar-tabs-left {
   display: flex;
   gap: 4px;
-}
-
-.sidebar-ai-link {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 2px 0 2px 5px;
-  color: rgba(255, 255, 255, 0.60);
-  font-size: 12px;
-  line-height: 1.1;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.sidebar-ai-link:hover,
-.sidebar-ai-link:focus-visible {
-  background: rgba(60, 65, 70, 0.32);
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.sidebar-ai-link:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.22);
-  outline-offset: 2px;
 }
 
 .sidebar-collapse-btn {

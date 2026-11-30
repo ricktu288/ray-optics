@@ -82,7 +82,7 @@ export const usePreferencesStore = () => {
         if (storedValue === "off") return false
         try {
           const parsed = JSON.parse(storedValue)
-          if (key === 'sidebarTab' && parsed !== 'visual' && parsed !== 'code') {
+          if (key === 'sidebarTab' && !['visual', 'code', 'ai'].includes(parsed)) {
             return PREFERENCES_DEFAULTS.sidebarTab
           }
           // Ensure numeric values are actually numbers
