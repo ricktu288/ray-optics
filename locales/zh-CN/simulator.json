@@ -800,6 +800,17 @@
       "visual": "可视化",
       "code": "代码"
     },
+    "ai": {
+      "composer": {
+        "message": "消息",
+        "placeholder": "请求修改场景",
+        "attachImages": "添加图片",
+        "removeImage": "移除图片：{{name}}",
+        "send": "发送",
+        "textOnly": "此模型仅支持文本。",
+        "invalidImage": "请选择 PNG、JPEG、WebP 或 GIF 图片，每张不超过 5 MB。"
+      }
+    },
     "visual": {
       "tabs": {
         "scene": "场景",

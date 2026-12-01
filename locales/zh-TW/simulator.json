@@ -800,6 +800,17 @@
       "visual": "視覺化",
       "code": "程式碼"
     },
+    "ai": {
+      "composer": {
+        "message": "訊息",
+        "placeholder": "要求修改場景",
+        "attachImages": "加入圖片",
+        "removeImage": "移除圖片：{{name}}",
+        "send": "傳送",
+        "textOnly": "此模型僅支援文字。",
+        "invalidImage": "請選擇 PNG、JPEG、WebP 或 GIF 圖片，每張不超過 5 MB。"
+      }
+    },
     "visual": {
       "tabs": {
         "scene": "場景",

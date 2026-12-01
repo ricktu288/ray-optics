@@ -134,18 +134,22 @@ function imageDataUrl(image) {
   })
 }
 
-export async function complete({ messages, tool, image }) {
+export async function complete({ messages, tool, images }) {
   try {
     const model = selectedModel.value
     const effort = thinking.value
-    if (image) {
+    if (images.length) {
       if (model.acceptsImage === false) throw new Error('Select a model that accepts images, or remove the attachment.')
+      const imageParts = await Promise.all(images.map(async image => ({
+        type: 'image_url',
+        image_url: { url: await imageDataUrl(image) }
+      })))
       const last = messages.at(-1)
       messages = [...messages.slice(0, -1), {
         ...last,
         content: [
           { type: 'text', text: last.content },
-          { type: 'image_url', image_url: { url: await imageDataUrl(image) } }
+          ...imageParts
         ]
       }]
     }

@@ -4,7 +4,7 @@ import { applySceneEdit, currentScene, restoreScene, sceneEditTool, systemPrompt
 export function createChatSession(provider) {
   const turns = ref([])
   const draft = ref('')
-  const attachment = shallowRef(null)
+  const attachments = shallowRef([])
   const error = ref('')
   const pendingPrompt = ref('')
   let requestId = 0
@@ -20,7 +20,7 @@ export function createChatSession(provider) {
     invalidateRequest()
     turns.value = []
     draft.value = ''
-    attachment.value = null
+    attachments.value = []
     retryingCodeRepair = false
   }
 
@@ -31,7 +31,7 @@ export function createChatSession(provider) {
       restoreScene(turn.before)
       invalidateRequest()
       draft.value = turn.prompt
-      attachment.value = turn.image
+      attachments.value = turn.images
       retryingCodeRepair = turn.before.code !== undefined
       turns.value = turns.value.slice(0, index)
     } catch (err) {
@@ -41,7 +41,7 @@ export function createChatSession(provider) {
 
   async function send(repairErrors) {
     const repair = Boolean(repairErrors?.length)
-    const image = repair ? null : attachment.value
+    const images = repair ? [] : attachments.value
     const prompt = repair
       ? `Fix the following scene error(s). Preserve unrelated scene content.\n\n${repairErrors.join('\n')}`
       : draft.value.trim()
@@ -65,11 +65,11 @@ export function createChatSession(provider) {
           { role: 'user', content: `${sceneContext}\n\nRequest:\n${prompt}` }
         ],
         tool: sceneEditTool,
-        image
+        images
       })
       if (id !== requestId) return
 
-      const turn = { prompt, image, before: base, reply: typeof result.text === 'string' ? result.text.trim() : '' }
+      const turn = { prompt, images, before: base, reply: typeof result.text === 'string' ? result.text.trim() : '' }
       if (result.sceneJson !== undefined) {
         turn.editedScene = applySceneEdit(result.sceneJson, base)
         turn.reply ||= turn.editedScene ? 'Scene edit applied.' : 'This edit would leave the scene unchanged.'
@@ -77,7 +77,7 @@ export function createChatSession(provider) {
       if (!turn.reply) throw new Error('The model returned an empty reply.')
       turns.value.push(turn)
       if (!repair && draft.value.trim() === prompt) draft.value = ''
-      if (!repair && attachment.value === image) attachment.value = null
+      if (!repair && attachments.value === images) attachments.value = []
       retryingCodeRepair = false
     } catch (err) {
       if (id === requestId) error.value = err.message
@@ -86,5 +86,5 @@ export function createChatSession(provider) {
     }
   }
 
-  return { turns, draft, attachment, error, pendingPrompt, send, newChat, editFrom }
+  return { turns, draft, attachments, error, pendingPrompt, send, newChat, editFrom }
 }

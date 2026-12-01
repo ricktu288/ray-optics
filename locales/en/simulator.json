@@ -801,6 +801,17 @@
       "visual": "Visual",
       "code": "Code"
     },
+    "ai": {
+      "composer": {
+        "message": "Message",
+        "placeholder": "Request a scene edit",
+        "attachImages": "Attach images",
+        "removeImage": "Remove image: {{name}}",
+        "send": "Send",
+        "textOnly": "This model accepts text only.",
+        "invalidImage": "Choose PNG, JPEG, WebP, or GIF images up to 5 MB each."
+      }
+    },
     "visual": {
       "tabs": {
         "scene": "Scene",
