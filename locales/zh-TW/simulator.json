@@ -801,6 +801,38 @@
       "code": "程式碼"
     },
     "ai": {
+      "connect": {
+        "title": "用 AI 編輯場景",
+        "description": "Puter 將此應用程式連接到 AI 模型，並提供每月免費額度。",
+        "button": "連接 Puter",
+        "signInHint": "使用 Google 或其他支援的帳戶登入。",
+        "details": "資料、登入和帳務詳情",
+        "dataSharing": "傳送訊息時，Puter 和為所選模型提供服務的供應商會收到目前的場景、聊天文字及該訊息附加的圖片。請求會使用你的 Puter 額度，付費使用取決於你的 Puter 方案和帳務設定。",
+        "session": "Puter 會管理你在此瀏覽器中的登入工作階段。如需中斷連線，請在 AI 分頁中開啟 Puter 帳戶並選擇登出。",
+        "billing": "本站的程式錯誤或安全性問題可能導致意外使用額度或產生費用。連接前請檢查你的帳務設定。",
+        "manageBilling": "在 Puter 上管理帳務",
+        "externalChatbot": "或使用外部聊天機器人",
+        "sendReminder": "傳送時，目前的場景和附件會透過 Puter 分享給 AI 服務供應商。",
+        "editBehavior": "AI 對場景的修改會自動套用，你可以透過聊天記錄還原場景。"
+      },
+      "temporarySignOut": "登出（暫時）",
+      "signOutError": "無法登出 Puter。",
+      "starters": {
+        "heading": "請求範例",
+        "concrete": {
+          "pointSourceGrid": "建立一個點光源陣列模組",
+          "pentagonalGlass": "建立一個正五邊形透光物模組"
+        },
+        "groupObjects": "將{{slot}}轉換為模組",
+        "objectsSlot": "場景中的物件",
+        "addParameter": "在 {{module}} 模組中新增{{slot}}",
+        "parameterSlot": "一個參數",
+        "propertySlot": "屬性",
+        "parameterReplacement": "一個用於控制{{property}}的參數",
+        "image": "搭建{{slot}}中的光學系統",
+        "imageSlot": "一張圖片",
+        "imagePrompt": "搭建附件圖片中的光學系統"
+      },
       "composer": {
         "message": "訊息",
         "placeholder": "要求修改場景",

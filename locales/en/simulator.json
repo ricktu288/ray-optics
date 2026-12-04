@@ -802,6 +802,38 @@
       "code": "Code"
     },
     "ai": {
+      "connect": {
+        "title": "Edit your scene with AI",
+        "description": "Puter connects this app to AI models and includes a free monthly allowance.",
+        "button": "Connect Puter",
+        "signInHint": "Sign in with Google or another supported account.",
+        "details": "Data, sign-in, and billing details",
+        "dataSharing": "When you send a message, Puter and the provider serving your chosen model receive your current scene, chat text, and any images attached to the message. Requests use your Puter allowance. Paid usage depends on your Puter plan and billing settings.",
+        "session": "Puter manages your sign-in session in this browser. To disconnect, open Puter account in the AI tab and choose Sign out.",
+        "billing": "Bugs or security issues on this site could lead to unintended credit use or charges. Review your billing settings before connecting.",
+        "manageBilling": "Manage billing on Puter",
+        "externalChatbot": "Or use an external chatbot",
+        "sendReminder": "Sending shares your current scene and attachments with the AI provider through Puter.",
+        "editBehavior": "AI scene edits apply automatically and can be restored from the chat."
+      },
+      "temporarySignOut": "Sign out (temporary)",
+      "signOutError": "Could not sign out of Puter.",
+      "starters": {
+        "heading": "Example requests",
+        "concrete": {
+          "pointSourceGrid": "Make a module with a grid of point sources",
+          "pentagonalGlass": "Make a module for a regular pentagonal glass"
+        },
+        "groupObjects": "Turn {{slot}} into a module",
+        "objectsSlot": "objects in the scene",
+        "addParameter": "Add {{slot}} to the {{module}} module",
+        "parameterSlot": "a parameter",
+        "propertySlot": "property",
+        "parameterReplacement": "a parameter for {{property}}",
+        "image": "Build the optical system shown in {{slot}}",
+        "imageSlot": "an image",
+        "imagePrompt": "Build the optical system shown in the attached image"
+      },
       "composer": {
         "message": "Message",
         "placeholder": "Request a scene edit",

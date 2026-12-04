@@ -125,6 +125,16 @@ export async function connect(switchAccount) {
   sdkReady()
 }
 
+export async function signOut() {
+  await window.puter.auth.signOut()
+  ++accountRequest
+  checkingAccount.value = false
+  username.value = ''
+  allowance.value = null
+  lastCost.value = null
+  sdkReady()
+}
+
 function imageDataUrl(image) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()

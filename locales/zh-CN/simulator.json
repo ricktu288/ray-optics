@@ -801,6 +801,38 @@
       "code": "代码"
     },
     "ai": {
+      "connect": {
+        "title": "用 AI 编辑场景",
+        "description": "Puter 将此应用连接到 AI 模型，并提供每月免费额度。",
+        "button": "连接 Puter",
+        "signInHint": "使用 Google 或其他受支持的账户登录。",
+        "details": "数据、登录和计费详情",
+        "dataSharing": "发送消息时，Puter 和为所选模型提供服务的供应商会收到当前场景、聊天文本以及该消息附带的图片。请求会消耗你的 Puter 额度，付费使用取决于你的 Puter 套餐和计费设置。",
+        "session": "Puter 会管理你在此浏览器中的登录会话。如需断开连接，请在 AI 标签页中打开 Puter 账户并选择退出登录。",
+        "billing": "本站的程序错误或安全问题可能导致意外消耗额度或产生费用。连接前请查看你的计费设置。",
+        "manageBilling": "在 Puter 上管理计费",
+        "externalChatbot": "或使用外部聊天机器人",
+        "sendReminder": "发送时，当前场景和附件会通过 Puter 分享给 AI 服务提供商。",
+        "editBehavior": "AI 对场景的修改会自动应用，你可以通过聊天记录恢复场景。"
+      },
+      "temporarySignOut": "退出登录（临时）",
+      "signOutError": "无法退出 Puter。",
+      "starters": {
+        "heading": "请求示例",
+        "concrete": {
+          "pointSourceGrid": "创建一个点光源阵列模块",
+          "pentagonalGlass": "创建一个正五边形透光物模块"
+        },
+        "groupObjects": "将{{slot}}转换为模块",
+        "objectsSlot": "场景中的对象",
+        "addParameter": "向 {{module}} 模块添加{{slot}}",
+        "parameterSlot": "一个参数",
+        "propertySlot": "属性",
+        "parameterReplacement": "一个用于控制{{property}}的参数",
+        "image": "搭建{{slot}}中的光学系统",
+        "imageSlot": "一张图片",
+        "imagePrompt": "搭建附件图片中的光学系统"
+      },
       "composer": {
         "message": "消息",
         "placeholder": "请求修改场景",

@@ -1,12 +1,25 @@
 <template>
   <section class="ai-tab" aria-label="Ray Optics AI" @keydown.stop @keyup.stop @keypress.stop>
-    <div class="ai-chat" ref="chat">
-      <p class="small">Sending a message shares the current scene JSON and any attached image with Puter and the selected model and uses your Puter allowance. AI scene edits apply automatically and can be restored from the chat.</p>
-      <div v-if="!connected">
-        <p class="small">Ray Optics cannot guarantee that bugs or security issues on this site will never cause unintended use of your Puter credits or charges to your Puter account. Review your Puter billing settings before connecting.</p>
-        <button type="button" class="btn btn-sm btn-secondary"
-          :disabled="!ready || busy" @click="connect()">Connect Puter</button>
-      </div>
+    <div class="ai-chat" :class="{ 'ai-chat-signed-out': !connected }" ref="chat">
+      <p v-if="connected" class="small">{{ $t('simulator:sidebar.ai.connect.editBehavior') }}</p>
+      <template v-if="!connected">
+        <section class="ai-connect-card">
+          <h2>{{ $t('simulator:sidebar.ai.connect.title') }}</h2>
+          <p>{{ $t('simulator:sidebar.ai.connect.description') }}</p>
+          <button type="button" class="btn btn-sm ai-connect-button"
+            :disabled="!ready || busy" @click="connect()">{{ $t('simulator:sidebar.ai.connect.button') }}</button>
+          <p class="ai-connect-sign-in">{{ $t('simulator:sidebar.ai.connect.signInHint') }}</p>
+          <details>
+            <summary>{{ $t('simulator:sidebar.ai.connect.details') }}</summary>
+            <p>{{ $t('simulator:sidebar.ai.connect.dataSharing') }}</p>
+            <p>{{ $t('simulator:sidebar.ai.connect.session') }}</p>
+            <p>{{ $t('simulator:sidebar.ai.connect.billing') }}</p>
+            <a class="ai-connect-link" href="https://puter.com/dashboard" target="_blank" rel="noopener noreferrer">{{ $t('simulator:sidebar.ai.connect.manageBilling') }}</a>
+          </details>
+          <a class="ai-connect-link ai-external-chatbot" href="https://github.com/ricktu288/ray-optics/tree/master/ai-tools"
+            target="_blank" rel="noopener noreferrer">{{ $t('simulator:sidebar.ai.connect.externalChatbot') }}</a>
+        </section>
+      </template>
       <fieldset v-else class="ai-options" :disabled="busy">
         <label class="ai-model">
           Model
@@ -41,10 +54,25 @@
           @click="refreshAccount">Refresh usage</button>
         <button type="button" class="btn btn-sm btn-secondary" :disabled="busy"
           @click="connect(true)">Switch account</button>
+        <button type="button" class="btn btn-sm btn-secondary" :disabled="busy"
+          @click="signOut">{{ $t('simulator:sidebar.ai.temporarySignOut') }}</button>
         <a href="https://puter.com/dashboard" target="_blank" rel="noopener noreferrer">Manage billing on Puter</a>
       </details>
       <button v-if="turns.length || pendingPrompt" type="button" class="btn btn-sm btn-secondary"
         :disabled="connecting" @click="newChat">New chat</button>
+      <div v-if="!turns.length && !pendingPrompt" class="ai-starter-group">
+        <h2 v-if="!connected" class="ai-starter-heading">{{ $t('simulator:sidebar.ai.starters.heading') }}</h2>
+        <div class="ai-starters">
+          <button v-for="starter in starters" :key="starter.id" type="button" class="ai-starter"
+            :disabled="composerDisabled || (starter.image && attachDisabled)" @click="applyStarter(starter)">
+            <span v-if="starter.parts"><template v-for="(part, index) in starter.parts" :key="index"><mark
+              v-if="part.type === 'slot'" class="ai-starter-slot">{{ part.text }}</mark><code
+              v-else-if="part.type === 'module'" class="ai-starter-module">{{ part.text }}</code><template
+              v-else>{{ part.text }}</template></template></span>
+            <span v-else>{{ starter.label }}</span>
+          </button>
+        </div>
+      </div>
       <div v-for="(turn, index) in turns" :key="index" class="ai-turn">
         <div class="ai-user-header">
           <strong>You</strong>
@@ -58,12 +86,12 @@
         <div v-if="turn.editedScene" class="small">Scene edit applied</div>
       </div>
       <p v-if="pendingPrompt" class="ai-message"><strong>You</strong>{{ pendingPrompt }}</p>
-      <p v-if="busy" role="status">{{ connecting ? 'Connecting…' : 'Thinking…' }}</p>
+      <p v-if="pendingPrompt" role="status">Thinking…</p>
       <p v-if="error" role="alert">{{ error }}</p>
     </div>
     <button v-if="hasSceneErrors" type="button" class="btn btn-sm btn-secondary ai-fix"
       :disabled="!connected || busy" @click="sendRepair">Fix the error</button>
-    <form class="ai-form" :class="{ 'ai-form-drag-over': fileDragDepth > 0 && !attachDisabled }"
+    <form class="ai-form" :class="{ 'ai-form-drag-over': fileDragDepth > 0 && !attachDisabled, 'ai-form-signed-out': !connected }"
       @submit.prevent="sendDraft" @dragenter="onImageDragEnter" @dragleave="onImageDragLeave"
       @dragover="onImageDragOver" @drop="dropImages">
       <textarea ref="draftInput" v-model="draft" class="ai-draft" rows="2" :disabled="composerDisabled"
@@ -98,6 +126,7 @@
         </div>
       </div>
       <span v-if="connected && textOnly" class="small ai-composer-hint">{{ $t('simulator:sidebar.ai.composer.textOnly') }}</span>
+      <span v-if="connected" class="small ai-composer-hint">{{ $t('simulator:sidebar.ai.connect.sendReminder') }}</span>
     </form>
   </section>
 </template>
@@ -109,6 +138,7 @@ import { createChatSession } from '../../services/ai/chatSession'
 import * as puter from '../../services/ai/providers/puter'
 import { activeErrors } from '../../composables/useStatus'
 import { applyTextareaAutoResize } from '../../utils/textareaAutoResize'
+import { app } from '../../services/app'
 
 const {
   ready, connected, checkingAccount, username, allowance, lastCost, models, modelId,
@@ -122,11 +152,24 @@ const imageInput = ref(null)
 const draftInput = ref(null)
 const fileDragDepth = ref(0)
 const connecting = ref(false)
-const busy = computed(() => connecting.value || Boolean(pendingPrompt.value))
+const signingOut = ref(false)
+const busy = computed(() => connecting.value || signingOut.value || Boolean(pendingPrompt.value))
 const hasSceneErrors = computed(() => activeErrors.value.length > 0)
 
 function sendRepair() {
   return send(activeErrors.value)
+}
+
+async function signOut() {
+  signingOut.value = true
+  error.value = ''
+  try {
+    await puter.signOut()
+  } catch (err) {
+    error.value = err?.msg || err?.message || i18next.t('simulator:sidebar.ai.signOutError')
+  } finally {
+    signingOut.value = false
+  }
 }
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
@@ -136,6 +179,96 @@ const attachDisabled = computed(() => composerDisabled.value || textOnly.value)
 const sendDisabled = computed(() => composerDisabled.value || !draft.value.trim()
   || (attachments.value.length > 0 && textOnly.value))
 const previews = ref([])
+const starters = ref([])
+const starterKey = 'simulator:sidebar.ai.starters'
+let lastStarterContext
+
+function makeContextualStarter(id, slotKey, options = {}) {
+  const slot = i18next.t(`${starterKey}.${slotKey}`)
+  const template = i18next.t(`${starterKey}.${id}`, { module: '\u0001', slot: '\u0002' })
+  const parts = template.split(/([\u0001\u0002])/).map(text => {
+    if (text === '\u0001') return { type: 'module', text: options.module }
+    if (text === '\u0002') return { type: 'slot', text: slot }
+    return { type: 'text', text }
+  })
+  return { id, parts, ...options }
+}
+
+function updateStarters() {
+  const scene = app.scene
+  const moduleIds = new Set()
+  let objectCount = 0
+  for (const obj of scene?.objs ?? []) {
+    if (obj.constructor.type !== 'ModuleObj') {
+      objectCount++
+    } else if (scene.modules[obj.module]?.objs?.length) {
+      moduleIds.add(obj.module)
+    }
+  }
+  const eligibleModules = [...moduleIds].sort()
+  const hasObjects = objectCount >= (eligibleModules.length ? 2 : 1)
+  const context = JSON.stringify([hasObjects, eligibleModules])
+  if (context === lastStarterContext) return
+  lastStarterContext = context
+
+  const concreteIds = Object.keys(i18next.getResource('en', 'simulator', 'sidebar.ai.starters.concrete'))
+  const contextual = []
+  if (hasObjects) {
+    contextual.push(makeContextualStarter('groupObjects', 'objectsSlot'))
+  }
+  if (eligibleModules.length) {
+    const module = eligibleModules[Math.floor(Math.random() * eligibleModules.length)]
+    const property = `[${i18next.t(`${starterKey}.propertySlot`)}]`
+    contextual.push(makeContextualStarter('addParameter', 'parameterSlot', {
+      module,
+      replacement: i18next.t(`${starterKey}.parameterReplacement`, { property }),
+      selection: property
+    }))
+  }
+  if (!contextual.length) {
+    contextual.push(makeContextualStarter('image', 'imageSlot', {
+      prompt: i18next.t(`${starterKey}.imagePrompt`),
+      image: true
+    }))
+  }
+  const concrete = []
+  while (concrete.length + contextual.length < 3 && concreteIds.length) {
+    const [id] = concreteIds.splice(Math.floor(Math.random() * concreteIds.length), 1)
+    concrete.push({ id: `concrete.${id}`, label: i18next.t(`${starterKey}.concrete.${id}`) })
+  }
+  starters.value = [...concrete, ...contextual]
+}
+
+async function applyStarter(starter) {
+  if (composerDisabled.value || (starter.image && attachDisabled.value)) return
+  let start = 0
+  let length = 0
+  let prompt = starter.prompt ?? starter.label ?? ''
+  if (starter.parts && !starter.image) {
+    for (const part of starter.parts) {
+      if (part.type === 'slot') {
+        const selection = starter.selection ?? `[${part.text}]`
+        const replacement = starter.replacement ?? selection
+        start = prompt.length + replacement.indexOf(selection)
+        length = selection.length
+        prompt += replacement
+      } else {
+        prompt += part.text
+      }
+    }
+  }
+  draft.value = prompt
+  if (starter.image) {
+    imageInput.value.click()
+    return
+  }
+  await nextTick()
+  const input = draftInput.value
+  if (!input) return
+  input.focus()
+  if (!length) start = draft.value.length
+  input.setSelectionRange(start, start + length)
+}
 
 watch(attachments, (images, _, onCleanup) => {
   const entries = images.map(image => ({ image, url: URL.createObjectURL(image) }))
@@ -204,6 +337,9 @@ function attachImages(images) {
 
 let draftResizeObserver
 onMounted(async () => {
+  updateStarters()
+  document.addEventListener('sceneChanged', updateStarters)
+  document.addEventListener('sceneObjsChanged', updateStarters)
   if (!CSS.supports('field-sizing', 'content')) {
     const resizeDraft = () => applyTextareaAutoResize(draftInput.value)
     watch(draft, resizeDraft, { flush: 'post' })
@@ -223,7 +359,11 @@ onMounted(async () => {
   }
 })
 
-onUnmounted(() => draftResizeObserver?.disconnect())
+onUnmounted(() => {
+  draftResizeObserver?.disconnect()
+  document.removeEventListener('sceneChanged', updateStarters)
+  document.removeEventListener('sceneObjsChanged', updateStarters)
+})
 
 async function connect(switchAccount = false) {
   connecting.value = true
@@ -232,7 +372,10 @@ async function connect(switchAccount = false) {
     await puter.connect(switchAccount)
     if (switchAccount) newChat()
   } catch (err) {
-    error.value = err?.msg || err?.message || 'Could not connect to Puter.'
+    const message = err?.msg || err?.message || (typeof err === 'string' ? err : '')
+    if (message !== 'Authentication window was closed by the user without completing the process.') {
+      error.value = message || 'Could not connect to Puter.'
+    }
   } finally {
     connecting.value = false
   }
@@ -259,6 +402,96 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
   overflow-y: auto;
   overscroll-behavior-y: contain;
   padding: 12px;
+}
+
+.ai-chat-signed-out {
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+}
+
+.ai-chat-signed-out > * {
+  flex-shrink: 0;
+}
+
+.ai-chat-signed-out .ai-starter-group {
+  margin-block: auto;
+  padding-block: 12px;
+}
+
+.ai-chat-signed-out .ai-starters {
+  margin-top: 0;
+  gap: clamp(8px, calc(8cqh - 28px), 28px);
+}
+
+.ai-starter-heading {
+  margin: 0 0 clamp(12px, calc(5cqh - 12px), 20px);
+  font-size: 13px;
+}
+
+.ai-connect-card {
+  padding: 10px 12px;
+  border: 1px solid rgba(120, 210, 235, 0.32);
+  border-radius: 6px;
+  background: rgba(100, 190, 220, 0.20);
+  box-shadow: 0 0 0 1px rgba(100, 200, 230, 0.07);
+  color: rgba(225, 246, 252, 0.94);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ai-connect-card h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.ai-connect-card p {
+  margin: 0 0 8px;
+}
+
+.ai-connect-card .ai-connect-sign-in {
+  margin: 4px 0 0;
+}
+
+.ai-external-chatbot {
+  display: inline-block;
+  margin-top: 8px;
+}
+
+.ai-connect-link {
+  font-size: 11px;
+  color: rgba(120, 198, 255, 0.9);
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+
+.ai-connect-link:hover,
+.ai-connect-link:focus-visible {
+  color: rgba(140, 218, 255, 0.95);
+  text-decoration: underline;
+}
+
+.ai-connect-card details {
+  margin-top: 8px;
+}
+
+.ai-connect-card details p {
+  margin: 6px 0;
+}
+
+.ai-connect-card summary {
+  cursor: pointer;
+}
+
+.ai-connect-button {
+  border-color: rgba(120, 210, 235, 0.45);
+  background: rgba(86, 219, 240, 0.25);
+  color: inherit;
+}
+
+.ai-connect-button:hover:enabled {
+  background: rgba(86, 219, 240, 0.35);
+  color: #fff;
 }
 
 .ai-message {
@@ -301,6 +534,51 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
   margin-bottom: 4px;
 }
 
+.ai-form,
+.ai-starter {
+  border-radius: 6px;
+}
+
+.ai-form {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ai-starters {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ai-starter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.09);
+  color: inherit;
+  font-size: 13px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.ai-starter:hover:enabled {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.ai-starter-slot {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(120, 198, 255, 0.2);
+  color: inherit;
+}
+
+.ai-starter-module {
+  color: inherit;
+  font-size: inherit;
+}
+
 .ai-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -311,13 +589,15 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
   overflow-y: auto;
   margin: 8px 12px;
   padding: 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
 }
 
 .ai-form-drag-over {
   background: rgba(120, 198, 255, 0.12);
   box-shadow: inset 0 0 0 1px rgba(120, 198, 255, 0.6);
+}
+
+.ai-form-signed-out {
+  opacity: 0.8;
 }
 
 .ai-fix {
@@ -435,8 +715,15 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
 }
 
 .ai-draft:disabled,
+.ai-starter:disabled,
 .ai-icon-button:disabled {
   cursor: not-allowed;
+}
+
+.ai-starter-heading,
+.ai-draft:disabled,
+.ai-starter:disabled,
+.ai-icon-button:disabled {
   opacity: 0.6;
 }
 </style>
