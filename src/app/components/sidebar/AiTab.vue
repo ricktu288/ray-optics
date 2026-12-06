@@ -1,67 +1,111 @@
 <template>
-  <section class="ai-tab" aria-label="Ray Optics AI" @keydown.stop @keyup.stop @keypress.stop>
-    <div class="ai-chat" :class="{ 'ai-chat-signed-out': !connected }" ref="chat">
-      <p v-if="connected" class="small">{{ $t('simulator:sidebar.ai.connect.editBehavior') }}</p>
-      <template v-if="!connected">
-        <section class="ai-connect-card">
+  <section class="ai-tab" aria-label="Ray Optics AI" @keydown.stop @keydown.esc="closePanelOnEscape" @keyup.stop @keypress.stop>
+    <header class="ai-header" :class="{ 'ai-header-with-controls': connected, 'ai-header-floating': floatHeaderControls }">
+      <div v-if="connected" ref="headerControls" class="ai-header-controls">
+        <button v-if="turns.length || pendingPrompt" type="button" class="ai-header-bubble ai-new-chat"
+          :disabled="connecting || signingOut" :aria-label="$t('simulator:sidebar.ai.newChat')"
+          :title="$t('simulator:sidebar.ai.newChat')" @click="newChat">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button type="button" class="ai-header-bubble ai-quota-bubble" :aria-expanded="openPanel === 'quota'"
+          :class="quotaColorClass"
+          :aria-label="quotaButtonLabel" :title="quotaButtonLabel"
+          aria-controls="ai-quota-panel" @click="togglePanel('quota')">
+          <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <circle class="ai-quota-track" cx="18" cy="18" r="17" />
+            <circle v-if="quotaPercent > 0" class="ai-quota-fill" cx="18" cy="18" r="17"
+              pathLength="100" :stroke-dasharray="`${quotaPercent} 100`" transform="rotate(-90 18 18)" />
+          </svg>
+          <span aria-hidden="true">{{ quotaNumberLabel }}</span>
+        </button>
+        <button type="button" class="ai-header-bubble" :aria-expanded="openPanel === 'settings'"
+          :aria-label="$t('simulator:sidebar.ai.account.settings')" :title="$t('simulator:sidebar.ai.account.settings')"
+          aria-controls="ai-settings-panel" @click="togglePanel('settings')">
+          <SettingsIcon />
+        </button>
+      </div>
+      <div v-if="connected" ref="headerPopups" class="ai-header-popups">
+        <section v-show="openPanel === 'quota'" id="ai-quota-panel" class="ai-header-panel" aria-labelledby="ai-quota-heading">
+          <h2 id="ai-quota-heading">{{ $t('simulator:sidebar.ai.account.remaining') }}</h2>
+          <div v-if="allowance" class="ai-quota-summary" :class="quotaColorClass">
+            <div class="ai-quota-values">
+              <strong>{{ allowanceLabel }}</strong>
+              <span v-if="quotaPercent !== null">{{ quotaPercentLabel }}</span>
+            </div>
+            <progress v-if="quotaPercent !== null" :value="quotaPercent" max="100" aria-labelledby="ai-quota-heading"></progress>
+          </div>
+          <p v-else class="ai-panel-note">{{ $t(checkingAccount ? 'simulator:sidebar.ai.account.checking' : 'simulator:sidebar.ai.account.unavailable') }}</p>
+          <p class="ai-panel-note">{{ $t('simulator:sidebar.ai.account.purchasedCredits') }}</p>
+          <div class="ai-panel-actions">
+            <button type="button" class="ai-panel-button" :disabled="busy || checkingAccount"
+              @click="refreshAccount">{{ $t('simulator:sidebar.ai.account.refresh') }}</button>
+            <a class="ai-connect-link" href="https://puter.com/dashboard" target="_blank"
+              rel="noopener noreferrer">{{ $t('simulator:sidebar.ai.connect.manageBilling') }}</a>
+          </div>
+        </section>
+        <section v-show="openPanel === 'settings'" id="ai-settings-panel" class="ai-header-panel" aria-labelledby="ai-settings-heading">
+          <h2 id="ai-settings-heading">{{ $t('simulator:sidebar.ai.account.settings') }}</h2>
+          <div class="ai-panel-account">
+            <div class="ai-panel-account-label">
+              <strong>{{ $t('simulator:sidebar.ai.account.title') }}</strong>
+              <span v-if="username" class="ai-panel-note">{{ username }}</span>
+            </div>
+            <div class="ai-panel-actions">
+              <button type="button" class="ai-panel-button" :disabled="busy"
+                @click="connect(true)">{{ $t('simulator:sidebar.ai.account.switchAccount') }}</button>
+              <button type="button" class="ai-panel-button" :disabled="busy"
+                @click="signOut">{{ $t('simulator:sidebar.ai.account.signOut') }}</button>
+            </div>
+          </div>
+          <fieldset class="ai-options" :disabled="busy">
+            <label>
+              {{ $t('simulator:sidebar.ai.account.model') }}
+              <select v-model="modelId" class="form-select form-select-sm">
+                <option v-for="model in models" :key="model.id" :value="model.id">{{ model.name }}</option>
+              </select>
+              <span v-if="modelPrice" class="ai-panel-note">{{ modelPriceLabel }}</span>
+            </label>
+          </fieldset>
+          <p v-if="catalogUnavailable" class="ai-panel-note">
+            {{ $t('simulator:sidebar.ai.account.catalogUnavailable') }}
+            <button type="button" class="ai-panel-button" :disabled="busy"
+              @click="refreshModels">{{ $t('simulator:sidebar.ai.account.retry') }}</button>
+          </p>
+          <PuterDetails />
+        </section>
+      </div>
+      <div class="ai-header-body">
+        <section v-if="!checkingConnection && !connected" class="ai-connect-card">
           <h2>{{ $t('simulator:sidebar.ai.connect.title') }}</h2>
           <p>{{ $t('simulator:sidebar.ai.connect.description') }}</p>
           <button type="button" class="btn btn-sm ai-connect-button"
-            :disabled="!ready || busy" @click="connect()">{{ $t('simulator:sidebar.ai.connect.button') }}</button>
+            :disabled="busy" @click="connect()">{{ $t('simulator:sidebar.ai.connect.button') }}</button>
           <p class="ai-connect-sign-in">{{ $t('simulator:sidebar.ai.connect.signInHint') }}</p>
-          <details>
-            <summary>{{ $t('simulator:sidebar.ai.connect.details') }}</summary>
-            <p>{{ $t('simulator:sidebar.ai.connect.dataSharing') }}</p>
-            <p>{{ $t('simulator:sidebar.ai.connect.session') }}</p>
-            <p>{{ $t('simulator:sidebar.ai.connect.billing') }}</p>
-            <a class="ai-connect-link" href="https://puter.com/dashboard" target="_blank" rel="noopener noreferrer">{{ $t('simulator:sidebar.ai.connect.manageBilling') }}</a>
-          </details>
+          <PuterDetails />
           <a class="ai-connect-link ai-external-chatbot" href="https://github.com/ricktu288/ray-optics/tree/master/ai-tools"
             target="_blank" rel="noopener noreferrer">{{ $t('simulator:sidebar.ai.connect.externalChatbot') }}</a>
         </section>
-      </template>
-      <fieldset v-else class="ai-options" :disabled="busy">
-        <label class="ai-model">
-          Model
-          <select v-model="modelId" class="form-select form-select-sm" @change="thinking = ''">
-            <option v-for="model in models" :key="model.id" :value="model.id">{{ model.name }}</option>
-          </select>
-          <span v-if="modelPrice" class="small">{{ modelPrice }}</span>
-        </label>
-        <label>
-          Thinking
-          <select v-model="thinking" class="form-select form-select-sm">
-            <option value="">Default</option>
-            <option v-for="effort in selectedModel.efforts ?? []" :key="effort" :value="effort">
-              {{ effort }}
-            </option>
-          </select>
-        </label>
-      </fieldset>
-      <p v-if="connected && catalogUnavailable" class="small">
-        Could not load the Puter model catalog.
-        <button type="button" class="btn btn-sm btn-secondary" :disabled="busy" @click="refreshModels">Retry</button>
-      </p>
-      <details v-if="connected" class="ai-account small">
-        <summary>Puter account<span v-if="username"> ({{ username }})</span></summary>
-        <div v-if="allowance">
-          Monthly allowance remaining:
-          {{ formatAllowance(allowance) }}
-        </div>
-        <div v-else>{{ checkingAccount ? 'Checking monthly allowance…' : 'Monthly allowance unavailable' }}</div>
-        <div v-if="lastCost !== null">Last reply cost: {{ formatCredit(lastCost) }}</div>
-        <button type="button" class="btn btn-sm btn-secondary" :disabled="busy || checkingAccount"
-          @click="refreshAccount">Refresh usage</button>
-        <button type="button" class="btn btn-sm btn-secondary" :disabled="busy"
-          @click="connect(true)">Switch account</button>
-        <button type="button" class="btn btn-sm btn-secondary" :disabled="busy"
-          @click="signOut">{{ $t('simulator:sidebar.ai.temporarySignOut') }}</button>
-        <a href="https://puter.com/dashboard" target="_blank" rel="noopener noreferrer">Manage billing on Puter</a>
-      </details>
-      <button v-if="turns.length || pendingPrompt" type="button" class="btn btn-sm btn-secondary"
-        :disabled="connecting" @click="newChat">New chat</button>
+        <template v-else-if="connected">
+          <section v-if="!usageNoticeDismissed" class="ai-connect-card ai-usage-notice">
+            <button type="button" class="ai-dismiss-notice"
+              :aria-label="$t('simulator:sidebar.ai.account.dismiss')" :title="$t('simulator:sidebar.ai.account.dismiss')"
+              @click="dismissUsageNotice">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </button>
+            <h2>{{ $t('simulator:sidebar.ai.account.noticeTitle') }}</h2>
+            <p>{{ $t('simulator:sidebar.ai.account.notice') }}</p>
+          </section>
+        </template>
+        <p v-if="!connected && error" role="alert">{{ error }}</p>
+      </div>
+    </header>
+    <div class="ai-chat" :class="{ 'ai-chat-signed-out': !connected, 'ai-chat-empty': !turns.length && !pendingPrompt, 'ai-chat-under-controls': floatHeaderControls }" ref="chat">
       <div v-if="!turns.length && !pendingPrompt" class="ai-starter-group">
-        <h2 v-if="!connected" class="ai-starter-heading">{{ $t('simulator:sidebar.ai.starters.heading') }}</h2>
+        <h2 class="ai-starter-heading">{{ $t('simulator:sidebar.ai.starters.heading') }}</h2>
         <div class="ai-starters">
           <button v-for="starter in starters" :key="starter.id" type="button" class="ai-starter"
             :disabled="composerDisabled || (starter.image && attachDisabled)" @click="applyStarter(starter)">
@@ -72,11 +116,12 @@
             <span v-else>{{ starter.label }}</span>
           </button>
         </div>
+        <p class="ai-send-reminder">{{ $t('simulator:sidebar.ai.connect.sendReminder') }}</p>
       </div>
       <div v-for="(turn, index) in turns" :key="index" class="ai-turn">
         <div class="ai-user-header">
           <strong>You</strong>
-          <button type="button" class="btn btn-sm btn-secondary" :disabled="connecting"
+          <button type="button" class="btn btn-sm btn-secondary" :disabled="!connected || connecting"
             title="Restore the scene and chat to before this message"
             @click="editFrom(index)">Edit from here</button>
         </div>
@@ -87,7 +132,7 @@
       </div>
       <p v-if="pendingPrompt" class="ai-message"><strong>You</strong>{{ pendingPrompt }}</p>
       <p v-if="pendingPrompt" role="status">Thinking…</p>
-      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="connected && error" role="alert">{{ error }}</p>
     </div>
     <button v-if="hasSceneErrors" type="button" class="btn btn-sm btn-secondary ai-fix"
       :disabled="!connected || busy" @click="sendRepair">Fix the error</button>
@@ -126,7 +171,6 @@
         </div>
       </div>
       <span v-if="connected && textOnly" class="small ai-composer-hint">{{ $t('simulator:sidebar.ai.composer.textOnly') }}</span>
-      <span v-if="connected" class="small ai-composer-hint">{{ $t('simulator:sidebar.ai.connect.sendReminder') }}</span>
     </form>
   </section>
 </template>
@@ -139,10 +183,12 @@ import * as puter from '../../services/ai/providers/puter'
 import { activeErrors } from '../../composables/useStatus'
 import { applyTextareaAutoResize } from '../../utils/textareaAutoResize'
 import { app } from '../../services/app'
+import SettingsIcon from '../SettingsIcon.vue'
+import PuterDetails from './PuterDetails.vue'
 
 const {
-  ready, connected, checkingAccount, username, allowance, lastCost, models, modelId,
-  catalogUnavailable, thinking, selectedModel, modelPrice, formatCredit, formatAllowance,
+  connected, checkingAccount, username, allowance, models, modelId,
+  catalogUnavailable, selectedModel, modelPrice,
   refreshAccount, refreshModels
 } = puter
 
@@ -152,9 +198,79 @@ const imageInput = ref(null)
 const draftInput = ref(null)
 const fileDragDepth = ref(0)
 const connecting = ref(false)
+const checkingConnection = ref(!connected.value && puter.hasSavedConnection())
 const signingOut = ref(false)
+const openPanel = ref('')
+const headerControls = ref(null)
+const headerPopups = ref(null)
+const usageNoticeKey = 'ray-optics.ai.puter-usage-notice-dismissed'
+const usageNoticeDismissed = ref(false)
+const floatHeaderControls = computed(() => connected.value && usageNoticeDismissed.value)
 const busy = computed(() => connecting.value || signingOut.value || Boolean(pendingPrompt.value))
 const hasSceneErrors = computed(() => activeErrors.value.length > 0)
+const quotaPercent = computed(() => {
+  const info = allowance.value
+  if (!info || info.monthUsageAllowance <= 0) return null
+  return Math.min(100, Math.max(0, info.remaining / info.monthUsageAllowance * 100))
+})
+const quotaColorClass = computed(() => {
+  if (quotaPercent.value === null || quotaPercent.value >= 50) return ''
+  return quotaPercent.value < 20 ? 'ai-quota-low' : 'ai-quota-medium'
+})
+const quotaPercentLabel = computed(() => new Intl.NumberFormat(i18next.resolvedLanguage, {
+  style: 'percent'
+}).format(quotaPercent.value / 100))
+const quotaNumberLabel = computed(() => quotaPercent.value === null
+  ? '–'
+  : new Intl.NumberFormat(i18next.resolvedLanguage, { maximumFractionDigits: 0 }).format(quotaPercent.value))
+const quotaButtonLabel = computed(() => {
+  const label = i18next.t('simulator:sidebar.ai.account.quota')
+  return quotaPercent.value === null ? label : `${label}: ${quotaPercentLabel.value}`
+})
+const usd = new Intl.NumberFormat(i18next.resolvedLanguage, {
+  style: 'currency', currency: 'USD', maximumFractionDigits: 8
+})
+const credits = new Intl.NumberFormat(i18next.resolvedLanguage, { maximumFractionDigits: 2 })
+const allowanceLabel = computed(() => {
+  const { remaining, monthUsageAllowance, unit } = allowance.value
+  if (unit === 'credits') {
+    return i18next.t('simulator:sidebar.ai.account.allowanceCredits', {
+      remaining: credits.format(remaining), total: credits.format(monthUsageAllowance)
+    })
+  }
+  return i18next.t('simulator:sidebar.ai.account.allowanceAmount', {
+    remaining: usd.format(remaining / 100_000_000), total: usd.format(monthUsageAllowance / 100_000_000)
+  })
+})
+const modelPriceLabel = computed(() => i18next.t('simulator:sidebar.ai.account.modelPrice', {
+  input: usd.format(modelPrice.value.input), output: usd.format(modelPrice.value.output)
+}))
+
+function togglePanel(panel) {
+  openPanel.value = openPanel.value === panel ? '' : panel
+}
+
+function closePanelOnEscape(event) {
+  if (!openPanel.value) return
+  event.preventDefault()
+  const trigger = headerControls.value?.querySelector('[aria-expanded="true"]')
+  openPanel.value = ''
+  trigger?.focus()
+}
+
+function closePanelOnOutsidePress(event) {
+  if (!openPanel.value || headerControls.value?.contains(event.target) || headerPopups.value?.contains(event.target)) return
+  openPanel.value = ''
+}
+
+function dismissUsageNotice() {
+  usageNoticeDismissed.value = true
+  try {
+    localStorage.setItem(usageNoticeKey, '1')
+  } catch {
+    // The notice stays dismissed in this tab if browser storage is unavailable.
+  }
+}
 
 function sendRepair() {
   return send(activeErrors.value)
@@ -165,6 +281,7 @@ async function signOut() {
   error.value = ''
   try {
     await puter.signOut()
+    openPanel.value = ''
   } catch (err) {
     error.value = err?.msg || err?.message || i18next.t('simulator:sidebar.ai.signOutError')
   } finally {
@@ -337,9 +454,15 @@ function attachImages(images) {
 
 let draftResizeObserver
 onMounted(async () => {
+  try {
+    usageNoticeDismissed.value = localStorage.getItem(usageNoticeKey) === '1'
+  } catch {
+    // Show the notice when browser storage is unavailable.
+  }
   updateStarters()
   document.addEventListener('sceneChanged', updateStarters)
   document.addEventListener('sceneObjsChanged', updateStarters)
+  document.addEventListener('pointerdown', closePanelOnOutsidePress, true)
   if (!CSS.supports('field-sizing', 'content')) {
     const resizeDraft = () => applyTextareaAutoResize(draftInput.value)
     watch(draft, resizeDraft, { flush: 'post' })
@@ -352,10 +475,14 @@ onMounted(async () => {
     })
     draftResizeObserver.observe(draftInput.value)
   }
-  try {
-    await puter.initialize()
-  } catch (err) {
-    error.value = err.message
+  if (checkingConnection.value) {
+    try {
+      await puter.restoreConnection()
+    } catch (err) {
+      error.value = err.message
+    } finally {
+      checkingConnection.value = false
+    }
   }
 })
 
@@ -363,17 +490,23 @@ onUnmounted(() => {
   draftResizeObserver?.disconnect()
   document.removeEventListener('sceneChanged', updateStarters)
   document.removeEventListener('sceneObjsChanged', updateStarters)
+  document.removeEventListener('pointerdown', closePanelOnOutsidePress, true)
 })
 
 async function connect(switchAccount = false) {
   connecting.value = true
   error.value = ''
   try {
-    await puter.connect(switchAccount)
-    if (switchAccount) newChat()
+    const signedIn = await puter.connect(switchAccount)
+    if (!signedIn) {
+      error.value = i18next.t('simulator:sidebar.ai.connect.continueSignIn')
+    } else if (switchAccount) {
+      newChat()
+    }
   } catch (err) {
     const message = err?.msg || err?.message || (typeof err === 'string' ? err : '')
-    if (message !== 'Authentication window was closed by the user without completing the process.') {
+    if (err?.error !== 'auth_window_closed'
+        && message !== 'Authentication window was closed by the user without completing the process.') {
       error.value = message || 'Could not connect to Puter.'
     }
   } finally {
@@ -389,11 +522,229 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
 
 <style scoped>
 .ai-tab {
+  --ai-header-button-size: 32px;
+  --ai-header-controls-height: calc(var(--ai-header-button-size) + 4px);
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   color: #eee;
+}
+
+.ai-header {
+  display: flex;
+  flex-direction: column;
+  max-height: 52%;
+  flex-shrink: 0;
+  padding: 12px 12px 0;
+}
+
+.ai-header-with-controls {
+  padding-top: calc(12px + var(--ai-header-controls-height));
+}
+
+.ai-header-floating {
+  padding-top: 0;
+}
+
+.ai-header-controls,
+.ai-panel-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-header-controls {
+  position: absolute;
+  z-index: 1;
+  inset: 12px 12px auto;
+  justify-content: flex-end;
+  padding: 2px;
+  pointer-events: none;
+}
+
+.ai-header-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.ai-header-bubble {
+  display: grid;
+  place-items: center;
+  width: var(--ai-header-button-size);
+  height: var(--ai-header-button-size);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(57, 62, 67, 0.82);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: inherit;
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+.ai-header-bubble:hover:enabled,
+.ai-header-bubble[aria-expanded="true"] {
+  background: rgba(75, 81, 88, 0.9);
+}
+
+.ai-new-chat {
+  margin-right: auto;
+}
+
+.ai-quota-bubble,
+.ai-quota-summary {
+  --quota-fill: #75ce89;
+}
+
+.ai-quota-bubble {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-quota-medium {
+  --quota-fill: #e6c45d;
+}
+
+.ai-quota-low {
+  --quota-fill: #f07878;
+}
+
+.ai-quota-bubble > * {
+  grid-area: 1 / 1;
+}
+
+.ai-quota-bubble svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 2;
+}
+
+.ai-quota-track {
+  stroke: rgba(255, 255, 255, 0.2);
+}
+
+.ai-quota-fill {
+  stroke: var(--quota-fill);
+}
+
+.ai-quota-low .ai-quota-track {
+  stroke: rgba(240, 120, 120, 0.3);
+}
+
+.ai-header-popups {
+  position: absolute;
+  z-index: 2;
+  top: calc(18px + var(--ai-header-controls-height));
+  right: 12px;
+  width: min(300px, calc(100% - 24px));
+  max-height: calc(100% - 30px - var(--ai-header-controls-height));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  border-radius: 6px;
+}
+
+.ai-header-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(42, 46, 51, 0.94);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ai-header-panel h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.ai-quota-summary,
+.ai-panel-account {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ai-quota-values {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-quota-summary progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--quota-fill);
+  color-scheme: dark;
+}
+
+.ai-panel-account-label {
+  display: grid;
+  gap: 2px;
+}
+
+.ai-panel-note {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 11px;
+}
+
+.ai-panel-button {
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  background: rgba(55, 60, 65, 0.22);
+  color: inherit;
+}
+
+.ai-panel-button:hover:enabled {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ai-panel-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ai-usage-notice {
+  position: relative;
+  margin-top: 6px;
+}
+
+.ai-usage-notice h2 {
+  padding-inline-end: 22px;
+}
+
+.ai-header-panel p {
+  margin: 0;
+}
+
+.ai-dismiss-notice {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.ai-dismiss-notice:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .ai-chat {
@@ -404,29 +755,37 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
   padding: 12px;
 }
 
-.ai-chat-signed-out {
+.ai-chat-under-controls {
+  padding-top: calc(12px + var(--ai-header-controls-height));
+}
+
+.ai-chat-empty {
   display: flex;
   flex-direction: column;
   container-type: size;
 }
 
-.ai-chat-signed-out > * {
+.ai-chat-empty > * {
   flex-shrink: 0;
 }
 
-.ai-chat-signed-out .ai-starter-group {
+.ai-chat-empty .ai-starter-group {
   margin-block: auto;
   padding-block: 12px;
 }
 
-.ai-chat-signed-out .ai-starters {
-  margin-top: 0;
+.ai-chat-empty .ai-starters {
   gap: clamp(8px, calc(8cqh - 28px), 28px);
 }
 
 .ai-starter-heading {
-  margin: 0 0 clamp(12px, calc(5cqh - 12px), 20px);
-  font-size: 13px;
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.ai-chat-empty .ai-starter-heading {
+  margin-bottom: clamp(12px, calc(5cqh - 12px), 20px);
 }
 
 .ai-connect-card {
@@ -458,7 +817,8 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
   margin-top: 8px;
 }
 
-.ai-connect-link {
+.ai-connect-link,
+.ai-puter-details :deep(.ai-connect-link) {
   font-size: 11px;
   color: rgba(120, 198, 255, 0.9);
   text-decoration: none;
@@ -466,21 +826,20 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
 }
 
 .ai-connect-link:hover,
-.ai-connect-link:focus-visible {
+.ai-connect-link:focus-visible,
+.ai-puter-details :deep(.ai-connect-link:hover),
+.ai-puter-details :deep(.ai-connect-link:focus-visible) {
   color: rgba(140, 218, 255, 0.95);
   text-decoration: underline;
 }
 
-.ai-connect-card details {
+.ai-connect-card .ai-puter-details {
   margin-top: 8px;
 }
 
-.ai-connect-card details p {
-  margin: 6px 0;
-}
-
-.ai-connect-card summary {
-  cursor: pointer;
+.ai-header-panel .ai-puter-details {
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .ai-connect-button {
@@ -504,23 +863,35 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
 }
 
 .ai-options {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 8px;
-  margin-bottom: 12px;
 }
 
-.ai-model {
+.ai-options label {
+  display: grid;
+  gap: 3px;
   min-width: 0;
-  max-width: 100%;
 }
 
-.ai-account {
-  margin-bottom: 12px;
+.ai-options select {
+  appearance: auto;
+  color-scheme: dark;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  font-size: inherit;
+  padding-inline-end: 6px;
 }
 
-.ai-account button {
-  margin: 4px 6px 4px 0;
+.ai-options select:focus {
+  border-color: rgba(120, 198, 255, 0.6);
+  box-shadow: none;
+}
+
+.ai-options select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .ai-turn {
@@ -543,10 +914,13 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
   background: rgba(255, 255, 255, 0.06);
 }
 
+.ai-starter-group {
+  margin: 11px;
+}
+
 .ai-starters {
   display: grid;
   gap: 8px;
-  margin-top: 12px;
 }
 
 .ai-starter {
@@ -585,7 +959,7 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  max-height: 75%;
+  max-height: 40%;
   overflow-y: auto;
   margin: 8px 12px;
   padding: 8px;
@@ -644,6 +1018,12 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
 .ai-previews,
 .ai-composer-hint {
   grid-column: 1 / -1;
+}
+
+.ai-send-reminder {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.62);
 }
 
 .ai-preview {
@@ -720,7 +1100,9 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
   cursor: not-allowed;
 }
 
-.ai-starter-heading,
+.ai-chat-signed-out .ai-starter-heading,
+.ai-chat-signed-out .ai-turn,
+.ai-chat-signed-out .ai-send-reminder,
 .ai-draft:disabled,
 .ai-starter:disabled,
 .ai-icon-button:disabled {

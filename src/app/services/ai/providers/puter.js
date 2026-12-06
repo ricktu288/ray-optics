@@ -1,48 +1,48 @@
 import { computed, ref } from 'vue'
 
-const openAiEfforts = ['low', 'medium', 'high', 'xhigh', 'max']
 const fallbackModels = [
   { id: 'openai/gpt-6-luna', name: 'GPT‑6 Luna' },
-  { id: 'openai/gpt-6.2-sol', name: 'GPT‑6.2 Sol', efforts: openAiEfforts },
-  { id: 'openai/gpt-6.2-astra', name: 'GPT‑6.2 Astra', efforts: openAiEfforts },
-  { id: 'google/gemini-4-carbon', name: 'Gemini 4 Carbon', efforts: ['low', 'medium', 'high'] }
+  { id: 'openai/gpt-6.2-sol', name: 'GPT‑6.2 Sol' },
+  { id: 'openai/gpt-6.2-astra', name: 'GPT‑6.2 Astra' },
+  { id: 'google/gemini-4-carbon', name: 'Gemini 4 Carbon' }
 ]
-const ready = ref(false)
+const modelVariantSuffix = /:(free|flex|priority)$/
+const savedConnectionKey = 'ray-optics.ai.puter-connected'
 const connected = ref(false)
 const checkingAccount = ref(false)
 const username = ref('')
 const allowance = ref(null)
-const lastCost = ref(null)
 const models = ref(fallbackModels)
 const modelId = ref(fallbackModels[0].id)
 const catalogUnavailable = ref(false)
-const thinking = ref('')
 const selectedModel = computed(() => models.value.find(model => model.id === modelId.value))
 let accountRequest = 0
+let sdkLoad
 
-const usd = new Intl.NumberFormat(undefined, {
-  style: 'currency', currency: 'USD', maximumFractionDigits: 8
-})
+export function hasSavedConnection() {
+  try {
+    return localStorage.getItem(savedConnectionKey) === '1'
+  } catch {
+    return false
+  }
+}
+
+function saveConnection(isConnected) {
+  try {
+    if (isConnected) localStorage.setItem(savedConnectionKey, '1')
+    else localStorage.removeItem(savedConnectionKey)
+  } catch {
+    // The connection still works for this page when browser storage is unavailable.
+  }
+}
+
 const modelPrice = computed(() => {
   const cost = selectedModel.value.cost
   if (cost?.currency !== 'usd-cents' || !Number.isFinite(cost.tokens) || cost.tokens <= 0
-      || !Number.isFinite(cost.input) || !Number.isFinite(cost.output)) return ''
+      || !Number.isFinite(cost.input) || !Number.isFinite(cost.output)) return null
   const perMillion = 1_000_000 / cost.tokens / 100
-  return `${usd.format(cost.input * perMillion)} input / ${usd.format(cost.output * perMillion)} output per 1M tokens`
+  return { input: cost.input * perMillion, output: cost.output * perMillion }
 })
-
-function formatCredit(microcents) {
-  return usd.format(microcents / 100_000_000)
-}
-
-const credits = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
-
-function formatAllowance({ remaining, monthUsageAllowance, unit }) {
-  if (unit === 'credits') {
-    return `${credits.format(remaining)} of ${credits.format(monthUsageAllowance)} Puter credits`
-  }
-  return `${formatCredit(remaining)} of ${formatCredit(monthUsageAllowance)}`
-}
 
 async function refreshAccount() {
   const request = ++accountRequest
@@ -65,14 +65,16 @@ async function refreshModels() {
     for (const entry of catalog) {
       const id = entry.puterId || entry.id
       if (!id) continue
-      const known = fallbackModels.find(model => id === model.id || id.endsWith(`:${model.id}`)
-        || entry.id === model.id.split('/')[1])
-      const variant = id.match(/:(free|flex|priority)$/)?.[1]
+      const modelNames = [id, entry.id, ...(Array.isArray(entry.aliases) ? entry.aliases : [])]
+        .filter(name => typeof name === 'string')
+        .map(name => name.replace(modelVariantSuffix, '').split(':').at(-1))
+      const known = fallbackModels.find(model => modelNames.includes(model.id)
+        || modelNames.includes(model.id.split('/')[1]))
+      const variant = id.match(modelVariantSuffix)?.[1]
       const name = entry.name || known?.name
       available.set(id, {
         id,
         name: name && variant ? `${name} (${variant})` : name || id,
-        efforts: known?.efforts,
         cost: entry.cost,
         acceptsImage: (entry.input_modalities ?? entry.architecture?.input_modalities)?.includes('image')
       })
@@ -84,7 +86,6 @@ async function refreshModels() {
     }
     if (!available.has(modelId.value)) {
       modelId.value = defaultId || available.keys().next().value
-      thinking.value = ''
     }
     models.value = [...available.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     catalogUnavailable.value = false
@@ -94,35 +95,50 @@ async function refreshModels() {
 }
 
 function sdkReady() {
-  ready.value = Boolean(window.puter?.ai)
-  connected.value = ready.value && window.puter.auth.isSignedIn()
+  connected.value = window.puter.auth.isSignedIn()
+  saveConnection(connected.value)
   if (connected.value) {
     void refreshModels()
     void refreshAccount()
   }
 }
 
-export async function initialize() {
-  if (!window.puter?.ai) {
-    await new Promise((resolve, reject) => {
+function loadSdk() {
+  if (!sdkLoad) {
+    sdkLoad = new Promise((resolve, reject) => {
       const script = document.createElement('script')
       script.src = 'https://js.puter.com/v2/'
       script.onload = resolve
-      script.onerror = () => reject(new Error('Could not load Puter. Reload the page to retry.'))
+      script.onerror = () => {
+        script.remove()
+        reject(new Error('Could not load Puter. Try again.'))
+      }
       document.head.append(script)
+    }).finally(() => {
+      sdkLoad = undefined
     })
   }
+  return sdkLoad
+}
+
+export async function restoreConnection() {
+  if (!hasSavedConnection() || connected.value) return
+  if (!window.puter?.ai) await loadSdk()
   sdkReady()
 }
 
 export async function connect(switchAccount) {
+  if (!window.puter?.ai) {
+    await loadSdk()
+    if (navigator.userActivation?.isActive === false) return false
+  }
   await window.puter.auth.signIn({ request_auth: switchAccount })
   if (switchAccount) {
     username.value = ''
     allowance.value = null
-    lastCost.value = null
   }
   sdkReady()
+  return connected.value
 }
 
 export async function signOut() {
@@ -131,7 +147,6 @@ export async function signOut() {
   checkingAccount.value = false
   username.value = ''
   allowance.value = null
-  lastCost.value = null
   sdkReady()
 }
 
@@ -147,7 +162,6 @@ function imageDataUrl(image) {
 export async function complete({ messages, tool, images }) {
   try {
     const model = selectedModel.value
-    const effort = thinking.value
     if (images.length) {
       if (model.acceptsImage === false) throw new Error('Select a model that accepts images, or remove the attachment.')
       const imageParts = await Promise.all(images.map(async image => ({
@@ -166,10 +180,8 @@ export async function complete({ messages, tool, images }) {
     const response = await window.puter.ai.chat(messages, {
       model: model.id,
       tools: [{ type: 'function', function: tool }],
-      normalize: true,
-      ...(effort && { reasoning_effort: effort })
+      normalize: true
     })
-    lastCost.value = Number.isFinite(response.usage?.cost) ? response.usage.cost : null
     void refreshAccount()
 
     const { content } = response.message
@@ -191,7 +203,7 @@ export async function complete({ messages, tool, images }) {
 }
 
 export {
-  ready, connected, checkingAccount, username, allowance, lastCost, models, modelId,
-  catalogUnavailable, thinking, selectedModel, modelPrice, formatCredit, formatAllowance,
+  connected, checkingAccount, username, allowance, models, modelId,
+  catalogUnavailable, selectedModel, modelPrice,
   refreshAccount, refreshModels
 }
