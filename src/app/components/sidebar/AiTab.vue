@@ -2,7 +2,7 @@
   <section class="ai-tab" aria-label="Ray Optics AI" @keydown.stop @keydown.esc="closePanelOnEscape" @keyup.stop @keypress.stop>
     <header class="ai-header" :class="{ 'ai-header-with-controls': connected, 'ai-header-floating': floatHeaderControls }">
       <div v-if="connected" ref="headerControls" class="ai-header-controls">
-        <button v-if="turns.length || pendingTurn" type="button" class="ai-header-bubble ai-new-chat"
+        <button v-if="turns.length || pendingTurn || proposalRepair" type="button" class="ai-header-bubble ai-new-chat"
           :disabled="connecting || signingOut" :aria-label="$t('simulator:sidebar.ai.newChat')"
           v-tooltip-popover="{ title: $t('simulator:sidebar.ai.newChat') }" @click="newChat">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -63,18 +63,25 @@
           <fieldset class="ai-options" :disabled="busy">
             <label>
               {{ $t('simulator:sidebar.ai.account.model') }}
-              <select v-model="modelId" class="form-select form-select-sm">
-                <option v-for="model in models" :key="model.id" :value="model.id">{{ model.name }}</option>
+              <span v-if="referenceInputPrice > 0" class="ai-panel-note">
+                {{ $t('simulator:sidebar.ai.account.inputPriceHint') }}
+              </span>
+              <select :value="modelId" class="form-select form-select-sm" @change="selectModel($event.target.value)">
+                <option v-for="model in models" :key="model.id" :value="model.id">
+                  {{ modelOptionLabel(model) }}
+                </option>
               </select>
-              <span v-if="modelPrice" class="ai-panel-note">{{ modelPriceLabel }}</span>
             </label>
           </fieldset>
+          <div class="ai-panel-actions">
+            <button type="button" class="ai-panel-button" :disabled="busy"
+              @click="selectModel('')">{{ $t('simulator:sidebar.ai.account.resetModel') }}</button>
+          </div>
           <p v-if="catalogUnavailable" class="ai-panel-note">
             {{ $t('simulator:sidebar.ai.account.catalogUnavailable') }}
             <button type="button" class="ai-panel-button" :disabled="busy"
               @click="refreshModels">{{ $t('simulator:sidebar.ai.account.retry') }}</button>
           </p>
-          <PuterDetails />
         </section>
       </div>
       <div class="ai-header-body">
@@ -84,7 +91,6 @@
           <button type="button" class="btn btn-sm ai-connect-button"
             :disabled="busy" @click="connect()">{{ $t('simulator:sidebar.ai.connect.button') }}</button>
           <p class="ai-connect-sign-in">{{ $t('simulator:sidebar.ai.connect.signInHint') }}</p>
-          <PuterDetails />
           <a class="ai-connect-link ai-external-chatbot" href="https://github.com/ricktu288/ray-optics/tree/master/ai-tools"
             target="_blank" rel="noopener noreferrer">{{ $t('simulator:sidebar.ai.connect.externalChatbot') }}</a>
         </section>
@@ -137,10 +143,11 @@
             <p v-if="turn.message" class="ai-bubble-text">{{ turn.message }}</p>
           </div>
         </div>
-        <div v-if="index < turns.length" class="ai-chat-bubble ai-assistant-bubble"
+        <div v-if="!turn.pending" class="ai-chat-bubble ai-assistant-bubble"
           :aria-label="$t('simulator:sidebar.ai.chat.assistant')">
-          <p class="ai-bubble-text">{{ turn.reply }}</p>
-          <p v-if="turn.editedScene" class="ai-bubble-note">{{ $t('simulator:sidebar.ai.chat.sceneEdited') }}</p>
+          <p v-if="turn.reply" class="ai-bubble-text">{{ turn.reply }}</p>
+          <p v-if="turn.invalidScene" class="ai-bubble-note">{{ $t('simulator:sidebar.ai.chat.invalidScene') }}</p>
+          <p v-else-if="turn.editedScene" class="ai-bubble-note">{{ $t('simulator:sidebar.ai.chat.sceneEdited') }}</p>
         </div>
         <p v-else class="ai-chat-bubble ai-assistant-bubble ai-bubble-note ai-thinking" role="status">
           {{ $t('simulator:sidebar.ai.chat.thinking') }}
@@ -153,7 +160,7 @@
       @dragover="onImageDragOver" @drop="dropImages">
       <textarea ref="draftInput" v-model="draft" class="ai-draft" rows="2" :disabled="composerDisabled"
         :aria-label="$t('simulator:sidebar.ai.composer.message')"
-        :aria-describedby="connected && hasSceneErrors ? 'ai-repair-hint' : undefined"
+        :aria-describedby="composerDescriptionIds"
         :placeholder="$t('simulator:sidebar.ai.composer.placeholder')"
         @keydown.enter="onDraftEnter" @paste="pasteImages"></textarea>
       <div class="ai-composer-actions">
@@ -166,7 +173,13 @@
             <path d="m6 9.5 4.5-4.6a1.5 1.5 0 0 1 2.1 2.1l-5.1 5.2a3 3 0 0 1-4.2-4.3l5.2-5.3" />
           </svg>
         </button>
-        <button type="submit" class="ai-icon-button ai-send" :disabled="sendDisabled"
+        <button v-if="pendingTurn" type="button" class="ai-icon-button ai-send"
+          :aria-label="$t('simulator:sidebar.ai.composer.cancelSend')"
+          v-tooltip-popover="{ title: $t('simulator:sidebar.ai.composer.cancelSend'), placement: 'top' }"
+          @click="cancelDraft">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1" /></svg>
+        </button>
+        <button v-else type="submit" class="ai-icon-button ai-send" :disabled="sendDisabled"
           :aria-label="$t('simulator:sidebar.ai.composer.send')"
           v-tooltip-popover="{ title: $t('simulator:sidebar.ai.composer.send'), placement: 'top' }">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3m-4 4 4-4 4 4" /></svg>
@@ -183,8 +196,11 @@
           </button>
         </div>
       </div>
-      <p v-if="connected && hasSceneErrors" id="ai-repair-hint" class="ai-composer-hint ai-repair-hint">
-        {{ $t('simulator:sidebar.ai.composer.repairHint') }}
+      <p v-if="connected && (proposalRepair || hasSceneErrors)" id="ai-repair-hint" class="ai-composer-hint ai-repair-hint">
+        {{ $t(proposalRepair ? 'simulator:sidebar.ai.composer.proposalRepairHint' : 'simulator:sidebar.ai.composer.repairHint') }}
+      </p>
+      <p v-if="hasLargeScene" id="ai-large-scene-hint" class="ai-composer-hint ai-large-scene-hint">
+        {{ $t('simulator:sidebar.ai.composer.largeSceneHint') }}
       </p>
       <p v-if="error" class="ai-composer-hint ai-repair-hint" role="alert">{{ error }}</p>
       <span v-if="connected && textOnly" class="small ai-composer-hint">{{ $t('simulator:sidebar.ai.composer.textOnly') }}</span>
@@ -202,15 +218,14 @@ import { vTooltipPopover } from '../../directives/tooltip-popover'
 import { applyTextareaAutoResize } from '../../utils/textareaAutoResize'
 import { app } from '../../services/app'
 import SettingsIcon from '../SettingsIcon.vue'
-import PuterDetails from './PuterDetails.vue'
 
 const {
   connected, checkingAccount, username, allowance, models, modelId,
-  catalogUnavailable, selectedModel, modelPrice,
-  refreshAccount, refreshModels
+  catalogUnavailable, selectedModel, referenceInputPrice,
+  refreshAccount, refreshModels, selectModel
 } = puter
 
-const { turns, pendingTurn, draft, attachments, error, send, newChat, editFrom } = createChatSession(puter)
+const { turns, pendingTurn, draft, attachments, error, proposalRepair, send, cancelSend, newChat, editFrom } = createChatSession(puter)
 const chat = ref(null)
 const imageInput = ref(null)
 const draftInput = ref(null)
@@ -221,13 +236,30 @@ const signingOut = ref(false)
 const openPanel = ref('')
 const headerControls = ref(null)
 const headerPopups = ref(null)
-const displayTurns = computed(() => pendingTurn.value ? [...turns.value, pendingTurn.value] : turns.value.slice())
+const displayTurns = computed(() => {
+  const pending = pendingTurn.value
+  if (!pending) return turns.value.slice()
+  return [...turns.value, { ...pending, pending: true }]
+})
 const sentImageUrls = shallowRef(new Map())
 const usageNoticeKey = 'ray-optics.ai.puter-usage-notice-dismissed'
 const usageNoticeDismissed = ref(false)
 const floatHeaderControls = computed(() => connected.value && usageNoticeDismissed.value)
 const busy = computed(() => connecting.value || signingOut.value || Boolean(pendingTurn.value))
 const hasSceneErrors = computed(() => activeErrors.value.length > 0)
+const largeSceneThreshold = 30_000
+const sceneRevision = ref(0)
+const sceneEncoder = new TextEncoder()
+const hasLargeScene = computed(() => {
+  // The simulator scene is not reactive. Recheck after a scene change event.
+  sceneRevision.value
+  if (!connected.value || !app.scene) return false
+  return sceneEncoder.encode(app.scene.toJSON()).length >= largeSceneThreshold
+})
+const composerDescriptionIds = computed(() => [
+  connected.value && (proposalRepair.value || hasSceneErrors.value) && 'ai-repair-hint',
+  hasLargeScene.value && 'ai-large-scene-hint'
+].filter(Boolean).join(' ') || undefined)
 const quotaPercent = computed(() => {
   const info = allowance.value
   if (!info || info.monthUsageAllowance <= 0) return null
@@ -250,6 +282,12 @@ const quotaButtonLabel = computed(() => {
 const usd = new Intl.NumberFormat(i18next.resolvedLanguage, {
   style: 'currency', currency: 'USD', maximumFractionDigits: 8
 })
+const rateMultiplier = new Intl.NumberFormat(i18next.resolvedLanguage, { maximumSignificantDigits: 3 })
+
+function modelOptionLabel(model) {
+  if (model.inputPrice == null || !(referenceInputPrice.value > 0)) return model.name
+  return `${model.name} · ${rateMultiplier.format(model.inputPrice / referenceInputPrice.value)}×`
+}
 const credits = new Intl.NumberFormat(i18next.resolvedLanguage, { maximumFractionDigits: 2 })
 const allowanceLabel = computed(() => {
   const { remaining, monthUsageAllowance, unit } = allowance.value
@@ -262,9 +300,6 @@ const allowanceLabel = computed(() => {
     remaining: usd.format(remaining / 100_000_000), total: usd.format(monthUsageAllowance / 100_000_000)
   })
 })
-const modelPriceLabel = computed(() => i18next.t('simulator:sidebar.ai.account.modelPrice', {
-  input: usd.format(modelPrice.value.input), output: usd.format(modelPrice.value.output)
-}))
 
 function togglePanel(panel) {
   openPanel.value = openPanel.value === panel ? '' : panel
@@ -316,7 +351,7 @@ const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 const composerDisabled = computed(() => !connected.value || busy.value)
 const textOnly = computed(() => selectedModel.value.acceptsImage === false)
 const attachDisabled = computed(() => composerDisabled.value || textOnly.value)
-const sendDisabled = computed(() => composerDisabled.value || (!draft.value.trim() && !hasSceneErrors.value)
+const sendDisabled = computed(() => composerDisabled.value || (!draft.value.trim() && !hasSceneErrors.value && !proposalRepair.value)
   || (attachments.value.length > 0 && textOnly.value))
 const previews = ref([])
 const starters = ref([])
@@ -432,6 +467,12 @@ function sendDraft() {
   if (!sendDisabled.value) return send(activeErrors.value)
 }
 
+async function cancelDraft() {
+  if (!cancelSend()) return
+  await nextTick()
+  draftInput.value?.focus()
+}
+
 function onDraftEnter(event) {
   if (event.shiftKey || event.isComposing || event.keyCode === 229) return
   event.preventDefault()
@@ -488,6 +529,11 @@ function attachImages(images) {
 }
 
 let draftResizeObserver
+function onSceneChanged() {
+  sceneRevision.value++
+  updateStarters()
+}
+
 onMounted(async () => {
   try {
     usageNoticeDismissed.value = localStorage.getItem(usageNoticeKey) === '1'
@@ -495,8 +541,8 @@ onMounted(async () => {
     // Show the notice when browser storage is unavailable.
   }
   updateStarters()
-  document.addEventListener('sceneChanged', updateStarters)
-  document.addEventListener('sceneObjsChanged', updateStarters)
+  document.addEventListener('sceneChanged', onSceneChanged)
+  document.addEventListener('sceneObjsChanged', onSceneChanged)
   document.addEventListener('pointerdown', closePanelOnOutsidePress, true)
   if (!CSS.supports('field-sizing', 'content')) {
     const resizeDraft = () => applyTextareaAutoResize(draftInput.value)
@@ -524,8 +570,8 @@ onMounted(async () => {
 onUnmounted(() => {
   for (const url of sentImageUrls.value.values()) URL.revokeObjectURL(url)
   draftResizeObserver?.disconnect()
-  document.removeEventListener('sceneChanged', updateStarters)
-  document.removeEventListener('sceneObjsChanged', updateStarters)
+  document.removeEventListener('sceneChanged', onSceneChanged)
+  document.removeEventListener('sceneObjsChanged', onSceneChanged)
   document.removeEventListener('pointerdown', closePanelOnOutsidePress, true)
 })
 
@@ -854,8 +900,7 @@ watch([() => turns.value.length, pendingTurn], async () => {
   margin-top: 8px;
 }
 
-.ai-connect-link,
-.ai-puter-details :deep(.ai-connect-link) {
+.ai-connect-link {
   font-size: 11px;
   color: rgba(120, 198, 255, 0.9);
   text-decoration: none;
@@ -863,20 +908,9 @@ watch([() => turns.value.length, pendingTurn], async () => {
 }
 
 .ai-connect-link:hover,
-.ai-connect-link:focus-visible,
-.ai-puter-details :deep(.ai-connect-link:hover),
-.ai-puter-details :deep(.ai-connect-link:focus-visible) {
+.ai-connect-link:focus-visible {
   color: rgba(140, 218, 255, 0.95);
   text-decoration: underline;
-}
-
-.ai-connect-card .ai-puter-details {
-  margin-top: 8px;
-}
-
-.ai-header-panel .ai-puter-details {
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .ai-connect-button {
@@ -1171,10 +1205,18 @@ watch([() => turns.value.length, pendingTurn], async () => {
   grid-column: 1 / -1;
 }
 
-.ai-repair-hint {
+.ai-repair-hint,
+.ai-large-scene-hint {
   margin: 0;
-  color: #ffa2a2;
   font-size: 11px;
+}
+
+.ai-repair-hint {
+  color: #ffa2a2;
+}
+
+.ai-large-scene-hint {
+  color: #e6c45d;
 }
 
 .ai-send-reminder {

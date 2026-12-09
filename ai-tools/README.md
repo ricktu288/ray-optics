@@ -1,6 +1,8 @@
 # Using AI with Ray Optics
 
-## Using your chatbot
+This folder contains instructions and reference material for working with Ray Optics. The AI assistant in the Ray Optics simulator uses these resources to edit scenes and modules. To use these resources with an external chatbot, follow the steps below.
+
+## Using an external chatbot
 
 1. Share the URL of this page with your chatbot and ask it to read the page and the linked references for your task. If your chatbot cannot open links, paste the relevant text into the chat.
 2. Describe the scene, optical module, or integration script you want. To edit an existing scene or module, include its JSON from the simulator's **Code** tab.

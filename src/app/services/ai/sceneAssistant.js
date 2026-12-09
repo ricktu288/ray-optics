@@ -47,21 +47,36 @@ export function currentScene(allowUnsynced = false) {
   return { json: app.scene.toJSON(), code }
 }
 
+export class InvalidSceneProposalError extends Error {
+  constructor(json, message, options) {
+    super(message, options)
+    this.json = json
+  }
+}
+
 export function applySceneEdit(json, base) {
   const live = currentScene(true)
   if (live.json !== base.json || live.code !== base.code) {
     throw new Error(i18next.t('simulator:sidebar.ai.errors.sceneChanged'))
   }
-  const scene = typeof json === 'string' && JSON.parse(json)
+  let scene
+  if (typeof json === 'string') {
+    try {
+      scene = JSON.parse(json)
+    } catch (err) {
+      console.error('Could not parse AI scene JSON:', json)
+      throw new InvalidSceneProposalError(json, err.message, { cause: err })
+    }
+  }
   if (!scene || scene.version !== JSON.parse(base.json).version || !Array.isArray(scene.objs)
       || Object.hasOwn(scene, 'backgroundImage')) {
-    throw new Error(i18next.t('simulator:sidebar.ai.errors.unsupportedScene'))
+    throw new InvalidSceneProposalError(json, i18next.t('simulator:sidebar.ai.errors.unsupportedScene'))
   }
 
   const candidate = new Scene()
   candidate.setViewportSize(app.scene.width, app.scene.height)
   candidate.loadJSON(json, () => {})
-  if (candidate.error) throw new Error(candidate.error)
+  if (candidate.error) throw new InvalidSceneProposalError(json, candidate.error)
   if (candidate.toJSON() === base.json && base.code === undefined && !app.scene.error) return false
 
   app.editor.loadJSON(json)

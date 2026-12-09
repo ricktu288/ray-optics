@@ -24,6 +24,7 @@ const PREFERENCES_DEFAULTS = {
   showSidebar: false,
   sidebarTab: 'visual',
   sidebarWidth: 400,
+  aiModel: '',
   showStatus: false,
   showSimulatorControls: false,
   help: true,

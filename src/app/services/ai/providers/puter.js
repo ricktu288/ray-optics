@@ -1,5 +1,6 @@
 import i18next from 'i18next'
 import { computed, ref } from 'vue'
+import { usePreferencesStore } from '../../../store/preferences'
 
 const fallbackModels = [
   { id: 'openai/gpt-6-luna', name: 'GPT‑6 Luna' },
@@ -15,6 +16,8 @@ const username = ref('')
 const allowance = ref(null)
 const models = ref(fallbackModels)
 const modelId = ref(fallbackModels[0].id)
+const referenceInputPrice = ref(null)
+const defaultModelId = ref(fallbackModels[0].id)
 const catalogUnavailable = ref(false)
 const selectedModel = computed(() => models.value.find(model => model.id === modelId.value))
 let accountRequest = 0
@@ -37,13 +40,16 @@ function saveConnection(isConnected) {
   }
 }
 
-const modelPrice = computed(() => {
-  const cost = selectedModel.value.cost
-  if (cost?.currency !== 'usd-cents' || !Number.isFinite(cost.tokens) || cost.tokens <= 0
-      || !Number.isFinite(cost.input) || !Number.isFinite(cost.output)) return null
-  const perMillion = 1_000_000 / cost.tokens / 100
-  return { input: cost.input * perMillion, output: cost.output * perMillion }
-})
+function readInputPrice(entry) {
+  const { costs, cost } = entry
+  const currency = costs ? entry.costs_currency : cost?.currency
+  const tokens = costs?.tokens ?? cost?.tokens
+  const input = costs ? costs[entry.input_cost_key] : cost?.input
+  if (currency !== 'usd-cents' || !Number.isFinite(tokens) || tokens <= 0
+      || !Number.isFinite(input) || input < 0) return null
+  return input / tokens
+}
+
 
 async function refreshAccount() {
   const request = ++accountRequest
@@ -76,7 +82,7 @@ async function refreshModels() {
       available.set(id, {
         id,
         name: name && variant ? `${name} (${variant})` : name || id,
-        cost: entry.cost,
+        inputPrice: readInputPrice(entry),
         acceptsImage: (entry.input_modalities ?? entry.architecture?.input_modalities)?.includes('image')
       })
       if (known === fallbackModels[0] && !variant) defaultId ??= id
@@ -85,14 +91,21 @@ async function refreshModels() {
       catalogUnavailable.value = true
       return
     }
-    if (!available.has(modelId.value)) {
-      modelId.value = defaultId || available.keys().next().value
-    }
+    const preferredId = usePreferencesStore().aiModel.value
+    defaultModelId.value = defaultId || available.keys().next().value
+    referenceInputPrice.value = available.get(defaultModelId.value)?.inputPrice ?? null
+    modelId.value = available.has(preferredId) ? preferredId : defaultModelId.value
     models.value = [...available.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     catalogUnavailable.value = false
   } catch {
     catalogUnavailable.value = true
   }
+}
+
+function selectModel(id) {
+  const preference = usePreferencesStore().aiModel
+  modelId.value = id || defaultModelId.value
+  preference.value = id
 }
 
 function sdkReady() {
@@ -160,7 +173,7 @@ function imageDataUrl(image) {
   })
 }
 
-export async function complete({ messages, tool, images }) {
+export async function complete({ messages, tool, images, signal }) {
   try {
     const model = selectedModel.value
     if (images.length) {
@@ -178,10 +191,12 @@ export async function complete({ messages, tool, images }) {
         ]
       }]
     }
+    signal?.throwIfAborted()
     const response = await window.puter.ai.chat(messages, {
       model: model.id,
       tools: [{ type: 'function', function: tool }],
-      normalize: true
+      normalize: true,
+      signal
     })
     void refreshAccount()
 
@@ -191,10 +206,19 @@ export async function complete({ messages, tool, images }) {
     if (calls.length !== 1 || calls[0].function.name !== tool.name) {
       throw new Error(i18next.t('simulator:sidebar.ai.errors.unexpectedEdit'))
     }
-    const { summary, sceneJson } = JSON.parse(calls[0].function.arguments)
+    const rawArguments = calls[0].function.arguments
+    let args
+    try {
+      args = JSON.parse(rawArguments)
+    } catch (err) {
+      console.error('Could not parse AI tool arguments:', rawArguments)
+      throw err
+    }
+    const { summary, sceneJson } = args
     if (typeof sceneJson !== 'string') throw new Error(i18next.t('simulator:sidebar.ai.errors.missingScene'))
     return { text: summary, sceneJson }
   } catch (err) {
+    if (signal?.aborted) throw err
     if ((err?.code ?? err?.error?.code) === 'insufficient_funds') {
       void refreshAccount()
       throw new Error(i18next.t('simulator:sidebar.ai.errors.insufficientCredit'))
@@ -205,6 +229,6 @@ export async function complete({ messages, tool, images }) {
 
 export {
   connected, checkingAccount, username, allowance, models, modelId,
-  catalogUnavailable, selectedModel, modelPrice,
-  refreshAccount, refreshModels
+  catalogUnavailable, selectedModel, referenceInputPrice,
+  refreshAccount, refreshModels, selectModel
 }
