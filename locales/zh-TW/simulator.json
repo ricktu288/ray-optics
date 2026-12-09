@@ -801,6 +801,21 @@
       "code": "程式碼"
     },
     "ai": {
+      "errors": {
+        "loading": "模擬器仍在載入。",
+        "unsyncedCode": "請先處理程式碼分頁中尚未同步的變更。",
+        "sceneChanged": "AI 處理請求時場景發生了變更，請重試。",
+        "unsupportedScene": "模型未傳回支援的場景。",
+        "emptyReply": "模型傳回了空白回覆。",
+        "loadPuter": "無法載入 Puter，請重試。",
+        "readImage": "無法讀取附加的圖片。",
+        "imageUnsupported": "請選擇支援圖片的模型，或移除附件。",
+        "unexpectedEdit": "模型傳回了非預期的編輯請求。請試著一次只要求一項修改。",
+        "missingScene": "模型未傳回場景 JSON。",
+        "insufficientCredit": "此請求超出你的 Puter 可用額度。請試用費用較低的模型，或前往 Puter 管理帳務。",
+        "puterReply": "Puter 無法回覆，請重試。",
+        "connectPuter": "無法連線至 Puter。"
+      },
       "connect": {
         "title": "用 AI 編輯場景",
         "description": "Puter 將此應用程式連接到 AI 模型，並提供每月免費額度。",
@@ -854,7 +869,17 @@
         "imageSlot": "一張圖片",
         "imagePrompt": "搭建附件圖片中的光學系統"
       },
+      "chat": {
+        "you": "你",
+        "assistant": "AI",
+        "restoreAndEdit": "還原並編輯",
+        "confirmRestore": "要將場景還原到傳送此訊息之前嗎？",
+        "repairRequest": "修正場景錯誤",
+        "sceneEdited": "已編輯場景",
+        "thinking": "正在思考"
+      },
       "composer": {
+        "repairHint": "點選傳送以要求修正場景錯誤。",
         "message": "訊息",
         "placeholder": "要求修改場景",
         "attachImages": "加入圖片",

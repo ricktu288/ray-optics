@@ -1,3 +1,4 @@
+import i18next from 'i18next'
 import { computed, ref } from 'vue'
 
 const fallbackModels = [
@@ -111,7 +112,7 @@ function loadSdk() {
       script.onload = resolve
       script.onerror = () => {
         script.remove()
-        reject(new Error('Could not load Puter. Try again.'))
+        reject(new Error(i18next.t('simulator:sidebar.ai.errors.loadPuter')))
       }
       document.head.append(script)
     }).finally(() => {
@@ -154,7 +155,7 @@ function imageDataUrl(image) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(new Error('Could not read the attached image.'))
+    reader.onerror = () => reject(new Error(i18next.t('simulator:sidebar.ai.errors.readImage')))
     reader.readAsDataURL(image)
   })
 }
@@ -163,7 +164,7 @@ export async function complete({ messages, tool, images }) {
   try {
     const model = selectedModel.value
     if (images.length) {
-      if (model.acceptsImage === false) throw new Error('Select a model that accepts images, or remove the attachment.')
+      if (model.acceptsImage === false) throw new Error(i18next.t('simulator:sidebar.ai.errors.imageUnsupported'))
       const imageParts = await Promise.all(images.map(async image => ({
         type: 'image_url',
         image_url: { url: await imageDataUrl(image) }
@@ -188,17 +189,17 @@ export async function complete({ messages, tool, images }) {
     const calls = response.message.tool_calls ?? []
     if (!calls.length) return { text: content }
     if (calls.length !== 1 || calls[0].function.name !== tool.name) {
-      throw new Error('The model returned an unexpected edit request. Try asking for one edit.')
+      throw new Error(i18next.t('simulator:sidebar.ai.errors.unexpectedEdit'))
     }
     const { summary, sceneJson } = JSON.parse(calls[0].function.arguments)
-    if (typeof sceneJson !== 'string') throw new Error('The model did not return scene JSON.')
+    if (typeof sceneJson !== 'string') throw new Error(i18next.t('simulator:sidebar.ai.errors.missingScene'))
     return { text: summary, sceneJson }
   } catch (err) {
     if ((err?.code ?? err?.error?.code) === 'insufficient_funds') {
       void refreshAccount()
-      throw new Error('This request exceeds your available Puter credit. Try a cheaper model or manage billing on Puter.')
+      throw new Error(i18next.t('simulator:sidebar.ai.errors.insufficientCredit'))
     }
-    throw new Error(err?.error?.message || err?.msg || err?.message || 'Puter could not answer. Try again.')
+    throw new Error(err?.error?.message || err?.msg || err?.message || i18next.t('simulator:sidebar.ai.errors.puterReply'))
   }
 }
 

@@ -802,6 +802,21 @@
       "code": "Code"
     },
     "ai": {
+      "errors": {
+        "loading": "The simulator is still loading.",
+        "unsyncedCode": "Resolve pending changes in the Code tab first.",
+        "sceneChanged": "The scene changed while the AI was working. Retry the turn.",
+        "unsupportedScene": "The model did not return a supported scene.",
+        "emptyReply": "The model returned an empty reply.",
+        "loadPuter": "Could not load Puter. Try again.",
+        "readImage": "Could not read the attached image.",
+        "imageUnsupported": "Select a model that accepts images, or remove the attachment.",
+        "unexpectedEdit": "The model returned an unexpected edit request. Try asking for one edit.",
+        "missingScene": "The model did not return scene JSON.",
+        "insufficientCredit": "This request exceeds your available Puter credit. Try a cheaper model or manage billing on Puter.",
+        "puterReply": "Puter could not answer. Try again.",
+        "connectPuter": "Could not connect to Puter."
+      },
       "connect": {
         "title": "Edit your scene with AI",
         "description": "Puter connects this app to AI models and includes a free monthly allowance.",
@@ -855,7 +870,17 @@
         "imageSlot": "an image",
         "imagePrompt": "Build the optical system shown in the attached image"
       },
+      "chat": {
+        "you": "You",
+        "assistant": "AI",
+        "restoreAndEdit": "Restore and edit",
+        "confirmRestore": "Restore the scene to before this message?",
+        "repairRequest": "Fix the scene error",
+        "sceneEdited": "Scene edited",
+        "thinking": "Thinking"
+      },
       "composer": {
+        "repairHint": "Click Send to request a fix for the scene error.",
         "message": "Message",
         "placeholder": "Request a scene edit",
         "attachImages": "Attach images",

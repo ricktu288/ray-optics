@@ -801,6 +801,21 @@
       "code": "代码"
     },
     "ai": {
+      "errors": {
+        "loading": "模拟器仍在加载。",
+        "unsyncedCode": "请先处理代码标签页中尚未同步的更改。",
+        "sceneChanged": "AI 处理请求时场景发生了变化，请重试。",
+        "unsupportedScene": "模型未返回受支持的场景。",
+        "emptyReply": "模型返回了空回复。",
+        "loadPuter": "无法加载 Puter，请重试。",
+        "readImage": "无法读取附加的图片。",
+        "imageUnsupported": "请选择支持图片的模型，或移除附件。",
+        "unexpectedEdit": "模型返回了意外的编辑请求。请尝试一次只请求一项修改。",
+        "missingScene": "模型未返回场景 JSON。",
+        "insufficientCredit": "此请求超出你的 Puter 可用额度。请尝试费用较低的模型，或前往 Puter 管理计费。",
+        "puterReply": "Puter 无法回复，请重试。",
+        "connectPuter": "无法连接到 Puter。"
+      },
       "connect": {
         "title": "用 AI 编辑场景",
         "description": "Puter 将此应用连接到 AI 模型，并提供每月免费额度。",
@@ -854,7 +869,17 @@
         "imageSlot": "一张图片",
         "imagePrompt": "搭建附件图片中的光学系统"
       },
+      "chat": {
+        "you": "你",
+        "assistant": "AI",
+        "restoreAndEdit": "恢复并编辑",
+        "confirmRestore": "要将场景恢复到发送此消息之前吗？",
+        "repairRequest": "修复场景错误",
+        "sceneEdited": "已编辑场景",
+        "thinking": "正在思考"
+      },
       "composer": {
+        "repairHint": "点击发送以请求修复场景错误。",
         "message": "消息",
         "placeholder": "请求修改场景",
         "attachImages": "添加图片",

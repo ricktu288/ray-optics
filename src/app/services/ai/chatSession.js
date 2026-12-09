@@ -1,3 +1,4 @@
+import i18next from 'i18next'
 import { ref, shallowRef } from 'vue'
 import { applySceneEdit, currentScene, restoreScene, sceneEditTool, systemPrompt } from './sceneAssistant'
 
@@ -6,13 +7,13 @@ export function createChatSession(provider) {
   const draft = ref('')
   const attachments = shallowRef([])
   const error = ref('')
-  const pendingPrompt = ref('')
+  const pendingTurn = shallowRef(null)
   let requestId = 0
   let retryingCodeRepair = false
 
   function invalidateRequest() {
     requestId++
-    pendingPrompt.value = ''
+    pendingTurn.value = null
     error.value = ''
   }
 
@@ -30,10 +31,11 @@ export function createChatSession(provider) {
     try {
       restoreScene(turn.before)
       invalidateRequest()
-      draft.value = turn.prompt
+      draft.value = turn.message
       attachments.value = turn.images
       retryingCodeRepair = turn.before.code !== undefined
       turns.value = turns.value.slice(0, index)
+      return true
     } catch (err) {
       error.value = err.message
     }
@@ -41,14 +43,18 @@ export function createChatSession(provider) {
 
   async function send(repairErrors) {
     const repair = Boolean(repairErrors?.length)
-    const images = repair ? [] : attachments.value
+    const images = attachments.value
+    const originalDraft = draft.value
+    const message = originalDraft.trim()
     const prompt = repair
       ? `Fix the following scene error(s). Preserve unrelated scene content.\n\n${repairErrors.join('\n')}`
-      : draft.value.trim()
-    if (!prompt || pendingPrompt.value) return
+        + (message ? `\n\nAdditional user instructions:\n${message}` : '')
+      : message
+    if (!prompt || pendingTurn.value) return
     const id = ++requestId
     error.value = ''
-    pendingPrompt.value = prompt
+    draft.value = ''
+    pendingTurn.value = { message, images, repair }
     try {
       const base = currentScene(repair || retryingCodeRepair)
       const sceneContext = base.code === undefined
@@ -69,22 +75,24 @@ export function createChatSession(provider) {
       })
       if (id !== requestId) return
 
-      const turn = { prompt, images, before: base, reply: typeof result.text === 'string' ? result.text.trim() : '' }
+      const turn = { prompt, message, images, repair, before: base, reply: typeof result.text === 'string' ? result.text.trim() : '' }
       if (result.sceneJson !== undefined) {
         turn.editedScene = applySceneEdit(result.sceneJson, base)
         turn.reply ||= turn.editedScene ? 'Scene edit applied.' : 'This edit would leave the scene unchanged.'
       }
-      if (!turn.reply) throw new Error('The model returned an empty reply.')
+      if (!turn.reply) throw new Error(i18next.t('simulator:sidebar.ai.errors.emptyReply'))
       turns.value.push(turn)
-      if (!repair && draft.value.trim() === prompt) draft.value = ''
-      if (!repair && attachments.value === images) attachments.value = []
+      if (attachments.value === images) attachments.value = []
       retryingCodeRepair = false
     } catch (err) {
-      if (id === requestId) error.value = err.message
+      if (id === requestId) {
+        if (!draft.value) draft.value = originalDraft
+        error.value = err.message
+      }
     } finally {
-      if (id === requestId) pendingPrompt.value = ''
+      if (id === requestId) pendingTurn.value = null
     }
   }
 
-  return { turns, draft, attachments, error, pendingPrompt, send, newChat, editFrom }
+  return { turns, draft, attachments, error, pendingTurn, send, newChat, editFrom }
 }

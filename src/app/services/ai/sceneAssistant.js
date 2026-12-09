@@ -1,3 +1,4 @@
+import i18next from 'i18next'
 import Scene from '../../../core/Scene'
 import { app } from '../app'
 import { jsonEditorService } from '../jsonEditor'
@@ -38,10 +39,10 @@ export const sceneEditTool = {
 }
 
 export function currentScene(allowUnsynced = false) {
-  if (!app.scene || !app.editor) throw new Error('The simulator is still loading.')
+  if (!app.scene || !app.editor) throw new Error(i18next.t('simulator:sidebar.ai.errors.loading'))
   const code = !jsonEditorService.isSynced ? jsonEditorService.aceEditor?.session.getValue() : undefined
   if (code !== undefined && !allowUnsynced) {
-    throw new Error('Resolve pending changes in the Code tab first.')
+    throw new Error(i18next.t('simulator:sidebar.ai.errors.unsyncedCode'))
   }
   return { json: app.scene.toJSON(), code }
 }
@@ -49,12 +50,12 @@ export function currentScene(allowUnsynced = false) {
 export function applySceneEdit(json, base) {
   const live = currentScene(true)
   if (live.json !== base.json || live.code !== base.code) {
-    throw new Error('The scene changed while the AI was working. Retry the turn.')
+    throw new Error(i18next.t('simulator:sidebar.ai.errors.sceneChanged'))
   }
   const scene = typeof json === 'string' && JSON.parse(json)
   if (!scene || scene.version !== JSON.parse(base.json).version || !Array.isArray(scene.objs)
       || Object.hasOwn(scene, 'backgroundImage')) {
-    throw new Error('The model did not return a supported scene.')
+    throw new Error(i18next.t('simulator:sidebar.ai.errors.unsupportedScene'))
   }
 
   const candidate = new Scene()

@@ -2,16 +2,17 @@
   <section class="ai-tab" aria-label="Ray Optics AI" @keydown.stop @keydown.esc="closePanelOnEscape" @keyup.stop @keypress.stop>
     <header class="ai-header" :class="{ 'ai-header-with-controls': connected, 'ai-header-floating': floatHeaderControls }">
       <div v-if="connected" ref="headerControls" class="ai-header-controls">
-        <button v-if="turns.length || pendingPrompt" type="button" class="ai-header-bubble ai-new-chat"
+        <button v-if="turns.length || pendingTurn" type="button" class="ai-header-bubble ai-new-chat"
           :disabled="connecting || signingOut" :aria-label="$t('simulator:sidebar.ai.newChat')"
-          :title="$t('simulator:sidebar.ai.newChat')" @click="newChat">
+          v-tooltip-popover="{ title: $t('simulator:sidebar.ai.newChat') }" @click="newChat">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            <path d="M8 3H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V8M7 9l.5-2 4.7-4.7a.9.9 0 0 1 1.3 1.3L8.8 8.5 7 9Z"
+              stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </button>
         <button type="button" class="ai-header-bubble ai-quota-bubble" :aria-expanded="openPanel === 'quota'"
           :class="quotaColorClass"
-          :aria-label="quotaButtonLabel" :title="quotaButtonLabel"
+          :aria-label="quotaButtonLabel" v-tooltip-popover="{ title: quotaButtonLabel }"
           aria-controls="ai-quota-panel" @click="togglePanel('quota')">
           <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
             <circle class="ai-quota-track" cx="18" cy="18" r="17" />
@@ -21,7 +22,7 @@
           <span aria-hidden="true">{{ quotaNumberLabel }}</span>
         </button>
         <button type="button" class="ai-header-bubble" :aria-expanded="openPanel === 'settings'"
-          :aria-label="$t('simulator:sidebar.ai.account.settings')" :title="$t('simulator:sidebar.ai.account.settings')"
+          :aria-label="$t('simulator:sidebar.ai.account.settings')" v-tooltip-popover="{ title: $t('simulator:sidebar.ai.account.settings') }"
           aria-controls="ai-settings-panel" @click="togglePanel('settings')">
           <SettingsIcon />
         </button>
@@ -90,7 +91,7 @@
         <template v-else-if="connected">
           <section v-if="!usageNoticeDismissed" class="ai-connect-card ai-usage-notice">
             <button type="button" class="ai-dismiss-notice"
-              :aria-label="$t('simulator:sidebar.ai.account.dismiss')" :title="$t('simulator:sidebar.ai.account.dismiss')"
+              :aria-label="$t('simulator:sidebar.ai.account.dismiss')" v-tooltip-popover="{ title: $t('simulator:sidebar.ai.account.dismiss') }"
               @click="dismissUsageNotice">
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
@@ -100,11 +101,10 @@
             <p>{{ $t('simulator:sidebar.ai.account.notice') }}</p>
           </section>
         </template>
-        <p v-if="!connected && error" role="alert">{{ error }}</p>
       </div>
     </header>
-    <div class="ai-chat" :class="{ 'ai-chat-signed-out': !connected, 'ai-chat-empty': !turns.length && !pendingPrompt, 'ai-chat-under-controls': floatHeaderControls }" ref="chat">
-      <div v-if="!turns.length && !pendingPrompt" class="ai-starter-group">
+    <div class="ai-chat" :class="{ 'ai-chat-signed-out': !connected, 'ai-chat-empty': !turns.length && !pendingTurn, 'ai-chat-under-controls': floatHeaderControls }" ref="chat">
+      <div v-if="!turns.length && !pendingTurn" class="ai-starter-group">
         <h2 class="ai-starter-heading">{{ $t('simulator:sidebar.ai.starters.heading') }}</h2>
         <div class="ai-starters">
           <button v-for="starter in starters" :key="starter.id" type="button" class="ai-starter"
@@ -118,29 +118,42 @@
         </div>
         <p class="ai-send-reminder">{{ $t('simulator:sidebar.ai.connect.sendReminder') }}</p>
       </div>
-      <div v-for="(turn, index) in turns" :key="index" class="ai-turn">
-        <div class="ai-user-header">
-          <strong>You</strong>
-          <button type="button" class="btn btn-sm btn-secondary" :disabled="!connected || connecting"
-            title="Restore the scene and chat to before this message"
-            @click="editFrom(index)">Edit from here</button>
+      <div v-for="(turn, index) in displayTurns" :key="index" class="ai-turn">
+        <div class="ai-user-message">
+          <button v-if="index < turns.length" type="button" class="ai-restore-button" :disabled="composerDisabled"
+            :aria-label="$t('simulator:sidebar.ai.chat.restoreAndEdit')"
+            v-tooltip-popover="{ title: $t('simulator:sidebar.ai.chat.restoreAndEdit') }" @click="restoreAndEdit(index)">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+              <path d="M2.5 7a5.6 5.6 0 1 1 .8 4.4M2.5 3v4h4"
+                stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <div class="ai-chat-bubble ai-user-bubble" :aria-label="$t('simulator:sidebar.ai.chat.you')">
+            <div v-if="turn.images.length" class="ai-sent-images">
+              <img v-for="(image, imageIndex) in turn.images" :key="imageIndex"
+                :src="sentImageUrls.get(image)" :alt="image.name" v-tooltip-popover="{ title: image.name }">
+            </div>
+            <p v-if="turn.repair" class="ai-bubble-note">{{ $t('simulator:sidebar.ai.chat.repairRequest') }}</p>
+            <p v-if="turn.message" class="ai-bubble-text">{{ turn.message }}</p>
+          </div>
         </div>
-        <p class="ai-message">{{ turn.prompt }}</p>
-        <p v-for="(image, imageIndex) in turn.images" :key="imageIndex" class="small ai-message">Image attached · {{ image.name }}</p>
-        <p class="ai-message"><strong>AI</strong>{{ turn.reply }}</p>
-        <div v-if="turn.editedScene" class="small">Scene edit applied</div>
+        <div v-if="index < turns.length" class="ai-chat-bubble ai-assistant-bubble"
+          :aria-label="$t('simulator:sidebar.ai.chat.assistant')">
+          <p class="ai-bubble-text">{{ turn.reply }}</p>
+          <p v-if="turn.editedScene" class="ai-bubble-note">{{ $t('simulator:sidebar.ai.chat.sceneEdited') }}</p>
+        </div>
+        <p v-else class="ai-chat-bubble ai-assistant-bubble ai-bubble-note ai-thinking" role="status">
+          {{ $t('simulator:sidebar.ai.chat.thinking') }}
+          <span class="ai-thinking-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        </p>
       </div>
-      <p v-if="pendingPrompt" class="ai-message"><strong>You</strong>{{ pendingPrompt }}</p>
-      <p v-if="pendingPrompt" role="status">Thinking…</p>
-      <p v-if="connected && error" role="alert">{{ error }}</p>
     </div>
-    <button v-if="hasSceneErrors" type="button" class="btn btn-sm btn-secondary ai-fix"
-      :disabled="!connected || busy" @click="sendRepair">Fix the error</button>
     <form class="ai-form" :class="{ 'ai-form-drag-over': fileDragDepth > 0 && !attachDisabled, 'ai-form-signed-out': !connected }"
       @submit.prevent="sendDraft" @dragenter="onImageDragEnter" @dragleave="onImageDragLeave"
       @dragover="onImageDragOver" @drop="dropImages">
       <textarea ref="draftInput" v-model="draft" class="ai-draft" rows="2" :disabled="composerDisabled"
         :aria-label="$t('simulator:sidebar.ai.composer.message')"
+        :aria-describedby="connected && hasSceneErrors ? 'ai-repair-hint' : undefined"
         :placeholder="$t('simulator:sidebar.ai.composer.placeholder')"
         @keydown.enter="onDraftEnter" @paste="pasteImages"></textarea>
       <div class="ai-composer-actions">
@@ -148,39 +161,44 @@
           :disabled="attachDisabled" @change="chooseImages">
         <button type="button" class="ai-icon-button" :disabled="attachDisabled"
           :aria-label="$t('simulator:sidebar.ai.composer.attachImages')"
-          :title="$t('simulator:sidebar.ai.composer.attachImages')" @click="imageInput.click()">
+          v-tooltip-popover="{ title: $t('simulator:sidebar.ai.composer.attachImages'), placement: 'top' }" @click="imageInput.click()">
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="m6 9.5 4.5-4.6a1.5 1.5 0 0 1 2.1 2.1l-5.1 5.2a3 3 0 0 1-4.2-4.3l5.2-5.3" />
           </svg>
         </button>
         <button type="submit" class="ai-icon-button ai-send" :disabled="sendDisabled"
           :aria-label="$t('simulator:sidebar.ai.composer.send')"
-          :title="$t('simulator:sidebar.ai.composer.send')">
+          v-tooltip-popover="{ title: $t('simulator:sidebar.ai.composer.send'), placement: 'top' }">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3m-4 4 4-4 4 4" /></svg>
         </button>
       </div>
       <div v-if="previews.length" class="ai-previews">
         <div v-for="({ image, url }, index) in previews" :key="url" class="ai-preview">
-          <img :src="url" :alt="image.name" :title="image.name">
+          <img :src="url" :alt="image.name" v-tooltip-popover="{ title: image.name, placement: 'top' }">
           <button type="button" class="ai-icon-button ai-remove" :disabled="composerDisabled"
             :aria-label="$t('simulator:sidebar.ai.composer.removeImage', { name: image.name })"
-            :title="$t('simulator:sidebar.ai.composer.removeImage', { name: image.name })"
+            v-tooltip-popover="{ title: $t('simulator:sidebar.ai.composer.removeImage', { name: image.name }), placement: 'top' }"
             @click="attachments = attachments.filter((_, i) => i !== index)">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
           </button>
         </div>
       </div>
+      <p v-if="connected && hasSceneErrors" id="ai-repair-hint" class="ai-composer-hint ai-repair-hint">
+        {{ $t('simulator:sidebar.ai.composer.repairHint') }}
+      </p>
+      <p v-if="error" class="ai-composer-hint ai-repair-hint" role="alert">{{ error }}</p>
       <span v-if="connected && textOnly" class="small ai-composer-hint">{{ $t('simulator:sidebar.ai.composer.textOnly') }}</span>
     </form>
   </section>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import i18next from 'i18next'
 import { createChatSession } from '../../services/ai/chatSession'
 import * as puter from '../../services/ai/providers/puter'
 import { activeErrors } from '../../composables/useStatus'
+import { vTooltipPopover } from '../../directives/tooltip-popover'
 import { applyTextareaAutoResize } from '../../utils/textareaAutoResize'
 import { app } from '../../services/app'
 import SettingsIcon from '../SettingsIcon.vue'
@@ -192,7 +210,7 @@ const {
   refreshAccount, refreshModels
 } = puter
 
-const { turns, pendingPrompt, draft, attachments, error, send, newChat, editFrom } = createChatSession(puter)
+const { turns, pendingTurn, draft, attachments, error, send, newChat, editFrom } = createChatSession(puter)
 const chat = ref(null)
 const imageInput = ref(null)
 const draftInput = ref(null)
@@ -203,10 +221,12 @@ const signingOut = ref(false)
 const openPanel = ref('')
 const headerControls = ref(null)
 const headerPopups = ref(null)
+const displayTurns = computed(() => pendingTurn.value ? [...turns.value, pendingTurn.value] : turns.value.slice())
+const sentImageUrls = shallowRef(new Map())
 const usageNoticeKey = 'ray-optics.ai.puter-usage-notice-dismissed'
 const usageNoticeDismissed = ref(false)
 const floatHeaderControls = computed(() => connected.value && usageNoticeDismissed.value)
-const busy = computed(() => connecting.value || signingOut.value || Boolean(pendingPrompt.value))
+const busy = computed(() => connecting.value || signingOut.value || Boolean(pendingTurn.value))
 const hasSceneErrors = computed(() => activeErrors.value.length > 0)
 const quotaPercent = computed(() => {
   const info = allowance.value
@@ -272,8 +292,11 @@ function dismissUsageNotice() {
   }
 }
 
-function sendRepair() {
-  return send(activeErrors.value)
+async function restoreAndEdit(index) {
+  if (!window.confirm(i18next.t('simulator:sidebar.ai.chat.confirmRestore'))) return
+  if (!editFrom(index)) return
+  await nextTick()
+  draftInput.value?.focus()
 }
 
 async function signOut() {
@@ -293,7 +316,7 @@ const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 const composerDisabled = computed(() => !connected.value || busy.value)
 const textOnly = computed(() => selectedModel.value.acceptsImage === false)
 const attachDisabled = computed(() => composerDisabled.value || textOnly.value)
-const sendDisabled = computed(() => composerDisabled.value || !draft.value.trim()
+const sendDisabled = computed(() => composerDisabled.value || (!draft.value.trim() && !hasSceneErrors.value)
   || (attachments.value.length > 0 && textOnly.value))
 const previews = ref([])
 const starters = ref([])
@@ -393,8 +416,20 @@ watch(attachments, (images, _, onCleanup) => {
   onCleanup(() => entries.forEach(({ url }) => URL.revokeObjectURL(url)))
 })
 
+watch(displayTurns, messages => {
+  const previous = sentImageUrls.value
+  const current = new Map()
+  for (const image of new Set(messages.flatMap(turn => turn.images))) {
+    current.set(image, previous.get(image) ?? URL.createObjectURL(image))
+  }
+  for (const [image, url] of previous) {
+    if (!current.has(image)) URL.revokeObjectURL(url)
+  }
+  sentImageUrls.value = current
+})
+
 function sendDraft() {
-  if (!sendDisabled.value) return send()
+  if (!sendDisabled.value) return send(activeErrors.value)
 }
 
 function onDraftEnter(event) {
@@ -487,6 +522,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  for (const url of sentImageUrls.value.values()) URL.revokeObjectURL(url)
   draftResizeObserver?.disconnect()
   document.removeEventListener('sceneChanged', updateStarters)
   document.removeEventListener('sceneObjsChanged', updateStarters)
@@ -507,14 +543,14 @@ async function connect(switchAccount = false) {
     const message = err?.msg || err?.message || (typeof err === 'string' ? err : '')
     if (err?.error !== 'auth_window_closed'
         && message !== 'Authentication window was closed by the user without completing the process.') {
-      error.value = message || 'Could not connect to Puter.'
+      error.value = message || i18next.t('simulator:sidebar.ai.errors.connectPuter')
     }
   } finally {
     connecting.value = false
   }
 }
 
-watch([() => turns.value.length, pendingPrompt, error], async () => {
+watch([() => turns.value.length, pendingTurn], async () => {
   await nextTick()
   if (chat.value) chat.value.scrollTop = chat.value.scrollHeight
 })
@@ -748,6 +784,7 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
 }
 
 .ai-chat {
+  isolation: isolate;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -853,13 +890,16 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
   color: #fff;
 }
 
-.ai-message {
+.ai-bubble-text {
+  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.ai-message strong {
-  display: block;
+.ai-bubble-note {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 11px;
 }
 
 .ai-options {
@@ -895,14 +935,130 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
 }
 
 .ai-turn {
-  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
-.ai-user-header {
+.ai-turn:first-child {
+  margin-top: 8px;
+}
+
+.ai-user-message {
+  display: flex;
+  align-self: flex-end;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 87%;
+}
+
+.ai-chat-bubble {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 14px;
+  font-size: 13px;
+}
+
+.ai-user-bubble {
+  border-top-right-radius: 6px;
+  background: rgba(120, 198, 255, 0.18);
+}
+
+.ai-assistant-bubble {
+  align-self: flex-start;
+  max-width: 87%;
+  border-top-left-radius: 6px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.ai-sent-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ai-sent-images img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  max-width: 100%;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.15);
+  object-fit: contain;
+}
+
+.ai-restore-button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.ai-restore-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ai-restore-button:hover:enabled {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+@media (hover: hover) {
+  .ai-user-message:not(:hover) .ai-restore-button:not(:focus-visible) {
+    opacity: 0;
+  }
+}
+
+.ai-thinking {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
+  gap: 5px;
+}
+
+.ai-thinking-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.ai-thinking-dots span {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ai-thinking-dots span {
+    animation: ai-thinking-pulse 1.2s ease-in-out infinite;
+  }
+
+  .ai-thinking-dots span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  .ai-thinking-dots span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes ai-thinking-pulse {
+  0%, 60%, 100% {
+    opacity: 0.35;
+  }
+
+  30% {
+    opacity: 1;
+  }
 }
 
 .ai-form,
@@ -974,11 +1130,6 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
   opacity: 0.8;
 }
 
-.ai-fix {
-  align-self: flex-start;
-  margin: 4px 12px;
-}
-
 .ai-draft {
   display: block;
   width: 100%;
@@ -1018,6 +1169,12 @@ watch([() => turns.value.length, pendingPrompt, error], async () => {
 .ai-previews,
 .ai-composer-hint {
   grid-column: 1 / -1;
+}
+
+.ai-repair-hint {
+  margin: 0;
+  color: #ffa2a2;
+  font-size: 11px;
 }
 
 .ai-send-reminder {
