@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: app/utils/dxfImport.js</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: app/utils/dxfImport.js</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/*
+ * Copyright 2026 The Ray Optics Simulation authors and contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+// DXF stores alternating group-code and value lines. Code 0 starts a record.
+// Keep tags in order: a polyline's optional bulge belongs to the preceding vertex.
+function* records(text) {
+  const lines = text.trimEnd().split(/\r\n|\n|\r/);
+  let record;
+  for (let i = 0; i &lt; lines.length; i += 2) {
+    const codeText = lines[i].trim();
+    if (!/^\d+$/.test(codeText) || i + 1 === lines.length) {
+      throw new Error('Invalid group at line ' + (i + 1) + '.');
+    }
+    const code = Number(codeText);
+    const value = lines[i + 1].trim();
+    if (code === 0) {
+      if (record) yield record;
+      record = { type: value, tags: [] };
+    } else if (record &amp;&amp; code !== 999) {
+      record.tags.push([code, value]);
+    }
+  }
+  if (record) yield record;
+}
+
+function field(record, code) {
+  return record.tags.find(tag => tag[0] === code)?.[1];
+}
+
+function numeric(value) {
+  const n = Number(value);
+  if (value === '' || !Number.isFinite(n)) throw new Error('Invalid numeric coordinate or attribute.');
+  return n;
+}
+
+function point(record, xCode) {
+  return { x: numeric(field(record, xCode)), y: numeric(field(record, xCode + 10)) };
+}
+
+// AutoCAD Color Index: 24 hues, each with five brightnesses and two saturations.
+// Index 7 adapts to the background. Start with black for the light preview;
+// Drawing already adjusts imported colors for the actual scene background.
+function indexedRgb(index) {
+  if (index &lt; 10) return [0, 0xff0000, 0xffff00, 0x00ff00, 0x00ffff, 0x0000ff, 0xff00ff, 0, 0x808080, 0xc0c0c0][index];
+  if (index >= 250) return [51, 91, 132, 173, 214, 255][index - 250] * 0x010101;
+  const hue = Math.floor((index - 10) / 10) / 4;
+  const value = [1, 0.8, 0.6, 0.5, 0.3][Math.floor(index % 10 / 2)];
+  const saturation = index % 2 ? 0.5 : 1;
+  const channel = offset => {
+    const k = (offset + hue) % 6;
+    return Math.floor(255 * value * (1 - saturation * Math.max(0, Math.min(k, 4 - k, 1))));
+  };
+  return (channel(5) &lt;&lt; 16) | (channel(3) &lt;&lt; 8) | channel(1);
+}
+
+function rgb(record, inherited = 0) {
+  const trueColor = field(record, 420);
+  if (trueColor !== undefined) return numeric(trueColor);
+  const index = Math.abs(Number(field(record, 62)));
+  return index >= 1 &amp;&amp; index &lt;= 255 ? indexedRgb(index) : inherited;
+}
+
+function lightweightVertices(record) {
+  const vertices = [];
+  let vertex;
+  for (const [code, value] of record.tags) {
+    if (code === 10) {
+      vertex = { x: numeric(value) };
+      vertices.push(vertex);
+    } else if (vertex &amp;&amp; code === 20) {
+      vertex.y = numeric(value);
+    } else if (vertex &amp;&amp; code === 42) {
+      vertex.bulge = numeric(value);
+    }
+  }
+  if (vertices.length !== numeric(field(record, 90)) || vertices.some(v => v.y === undefined)) {
+    throw new Error('Incomplete LWPOLYLINE.');
+  }
+  return vertices;
+}
+
+// A bulge is tan(signed included angle / 4) in CAD coordinates.
+function polylineSegment(from, to, map, xSign) {
+  const end = map(to);
+  const bulge = from.bulge;
+  if (!bulge) return { type: 'L', end };
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const offset = (1 / bulge - bulge) / 4;
+  const center = { x: from.x + dx / 2 - dy * offset, y: from.y + dy / 2 + dx * offset };
+  const radius = Math.hypot(from.x - center.x, from.y - center.y);
+  const theta0 = Math.atan2(from.y - center.y, from.x - center.x);
+  return {
+    type: 'A', center: map(center), mat: { a: xSign * radius, b: 0, c: 0, d: -radius },
+    theta0, theta1: theta0 + 4 * Math.atan(bulge), end,
+  };
+}
+
+// On a nonempty knot span [u,v], the four Bézier points of a cubic
+// B-spline are its blossom at (u,u,u), (u,u,v), (u,v,v), (v,v,v).
+// This is de Boor interpolation with one parameter per stage. The active
+// knot intervals all contain [u,v], even when adjacent knots repeat.
+function cubicBlossom(controls, knots, span, parameters) {
+  const first = span - 3;
+  const points = controls.slice(first, span + 1);
+  for (let stage = 1; stage &lt;= 3; stage++) {
+    for (let j = 3; j >= stage; j--) {
+      const i = first + j;
+      const low = knots[i];
+      const high = knots[i + 4 - stage];
+      const t = (parameters[stage - 1] - low) / (high - low);
+      points[j] = {
+        x: (1 - t) * points[j - 1].x + t * points[j].x,
+        y: (1 - t) * points[j - 1].y + t * points[j].y,
+      };
+    }
+  }
+  return points[3];
+}
+
+function splinePaths(record) {
+  if (Number(field(record, 71)) !== 3) return [];
+  const knots = [];
+  const controls = [];
+  const weights = [];
+  let control;
+  for (const [code, value] of record.tags) {
+    if (code === 40) knots.push(numeric(value));
+    if (code === 41) weights.push(numeric(value));
+    if (code === 10) {
+      control = { x: numeric(value), z: 0 };
+      controls.push(control);
+    } else if (code === 20 &amp;&amp; control) {
+      control.y = -numeric(value);
+    } else if (code === 30 &amp;&amp; control) {
+      control.z = numeric(value);
+    }
+  }
+  // Fit-point-only splines need interpolation. Unequal weights need
+  // rational Béziers or an additional approximation step.
+  if (controls.length &lt; 4 || controls.some(p => p.y === undefined || p.z !== controls[0].z)) return [];
+  if (weights.length &amp;&amp; (weights.length !== controls.length || weights.some(w => w !== weights[0] || w &lt;= 0))) return [];
+  if (numeric(field(record, 73) ?? controls.length) !== controls.length ||
+      numeric(field(record, 72) ?? knots.length) !== knots.length ||
+      knots.length !== controls.length + 4) return [];
+  if (knots.some((k, i) => k &lt; knots[i - 1] || k === knots[i - 4])) return [];
+
+  const paths = [];
+  let path;
+  for (let span = 3; span &lt; controls.length; span++) {
+    const u = knots[span];
+    const v = knots[span + 1];
+    if (u === v) continue;
+    // An interior knot of multiplicity four can disconnect a cubic spline.
+    if (!path || knots[span - 3] === u) {
+      path = { start: cubicBlossom(controls, knots, span, [u, u, u]), segments: [], closed: false };
+      paths.push(path);
+    }
+    path.segments.push({
+      type: 'C',
+      c1: cubicBlossom(controls, knots, span, [u, u, v]),
+      c2: cubicBlossom(controls, knots, span, [u, v, v]),
+      end: cubicBlossom(controls, knots, span, [v, v, v]),
+    });
+  }
+  const flags = Number(field(record, 70));
+  if (paths.length === 1) path.closed = Boolean(flags &amp; 3); // Closed or periodic.
+  return paths;
+}
+
+function arcPath(center, mat, theta0, theta1, closed) {
+  const at = angle => ({
+    x: center.x + mat.a * Math.cos(angle) + mat.b * Math.sin(angle),
+    y: center.y + mat.c * Math.cos(angle) + mat.d * Math.sin(angle),
+  });
+  const start = at(theta0);
+  const end = closed ? start : at(theta1);
+  return { start, segments: [{ type: 'A', center, mat, theta0, theta1, end }], closed };
+}
+
+function entityPaths(record, legacyVertices) {
+  if (record.type === 'LINE') {
+    // LINE endpoints already use world coordinates.
+    if (Number(field(record, 30) || 0) !== Number(field(record, 31) || 0)) return [];
+    const start = point(record, 10);
+    const end = point(record, 11);
+    return [{
+      start: { x: start.x, y: -start.y },
+      segments: [{ type: 'L', end: { x: end.x, y: -end.y } }],
+      closed: false,
+    }];
+  }
+
+  // For planes parallel to XY, DXF's object axes are (+X,+Y) or (-X,+Y).
+  if (Number(field(record, 210) || 0) || Number(field(record, 220) || 0)) return [];
+  // Spline control points already use world coordinates.
+  if (record.type === 'SPLINE') return splinePaths(record);
+  const xSign = Math.sign(numeric(field(record, 230) ?? 1));
+  if (!xSign) return [];
+  const map = p => ({ x: xSign * p.x, y: -p.y });
+
+  if (record.type === 'ELLIPSE') {
+    // Both center and major-axis vector are in world coordinates. The
+    // extrusion normal determines only the direction of the minor axis.
+    const center = point(record, 10);
+    const major = point(record, 11);
+    const ratio = numeric(field(record, 40));
+    if ((!major.x &amp;&amp; !major.y) || numeric(field(record, 31) ?? 0) !== 0 || ratio &lt;= 0 || ratio > 1) return [];
+    const tau = 2 * Math.PI;
+    const theta0 = numeric(field(record, 41) ?? 0);
+    const span = numeric(field(record, 42) ?? tau) - theta0;
+    if (span === 0 || Math.abs(span) > tau + 1e-10) return [];
+    const closed = Math.abs(Math.abs(span) - tau) &lt;= 1e-10;
+    const sweep = closed ? tau : (span &lt; 0 ? span + tau : span);
+    const mat = { a: major.x, b: -xSign * ratio * major.y, c: -major.y, d: -xSign * ratio * major.x };
+    return [arcPath({ x: center.x, y: -center.y }, mat, theta0, theta0 + sweep, closed)];
+  }
+
+  if (record.type === 'ARC' || record.type === 'CIRCLE') {
+    const center = point(record, 10);
+    const radius = numeric(field(record, 40));
+    if (radius &lt;= 0) return [];
+    const closed = record.type === 'CIRCLE';
+    const startDegrees = closed ? 0 : numeric(field(record, 50));
+    const endDegrees = closed ? 360 : numeric(field(record, 51));
+    if (startDegrees === endDegrees) return [];
+    const theta0 = (startDegrees % 360) * Math.PI / 180;
+    const sweepDegrees = ((endDegrees - startDegrees) % 360 + 360) % 360 || 360;
+    const theta1 = theta0 + sweepDegrees * Math.PI / 180;
+    const mat = { a: xSign * radius, b: 0, c: 0, d: -radius };
+    return [arcPath(map(center), mat, theta0, theta1, closed)];
+  }
+
+  if (record.type !== 'POLYLINE' &amp;&amp; record.type !== 'LWPOLYLINE') return [];
+  const flags = Number(field(record, 70));
+  if (record.type === 'POLYLINE' &amp;&amp; (flags &amp; (2 | 4 | 8 | 16 | 64))) return [];
+  const vertices = legacyVertices
+    ? legacyVertices.map(v => ({ ...point(v, 10), bulge: numeric(field(v, 42) ?? 0) }))
+    : lightweightVertices(record);
+  if (vertices.length &lt; 2) return [];
+  const closed = Boolean(flags &amp; 1);
+  const segments = [];
+  const edgeCount = closed ? vertices.length : vertices.length - 1;
+  for (let i = 0; i &lt; edgeCount; i++) {
+    const from = vertices[i];
+    const to = vertices[(i + 1) % vertices.length];
+    // Some exporters repeat the first vertex as well as setting the closed flag.
+    if (from.x !== to.x || from.y !== to.y) segments.push(polylineSegment(from, to, map, xSign));
+  }
+  if (!segments.length) return [];
+  return [{ start: map(vertices[0]), segments, closed }];
+}
+
+/** Read ASCII DXF model-space outlines into the same paths as the SVG importer. */
+export function parseDxf(text) {
+  const paths = [];
+  const layers = new Map();
+  const skipped = new Map();
+
+  function addEntity(record, vertices) {
+    const layer = layers.get((field(record, 8) ?? '0').toUpperCase());
+    if (layer?.hidden || Number(field(record, 60)) === 1 || Number(field(record, 67)) === 1) return;
+    const geometry = entityPaths(record, vertices);
+    if (!geometry.length) {
+      skipped.set(record.type, (skipped.get(record.type) || 0) + 1);
+      return;
+    }
+    const color = rgb(record, layer?.color);
+    const stroke = { r: ((color >> 16) &amp; 255) / 255, g: ((color >> 8) &amp; 255) / 255, b: (color &amp; 255) / 255, a: 1 };
+    for (const path of geometry) {
+      paths.push({ ...path, stroke, fill: null, source: record.type, sourceId: '' });
+    }
+  }
+
+  try {
+    if (text.startsWith('AutoCAD Binary DXF')) throw new Error('Please export the drawing as ASCII DXF.');
+    let section;
+    let polyline;
+    let vertices;
+    let eof = false;
+    for (const record of records(text)) {
+      if (polyline) {
+        if (record.type === 'VERTEX') {
+          vertices.push(record);
+          continue;
+        }
+        if (record.type !== 'SEQEND') throw new Error('Missing POLYLINE sequence end.');
+        addEntity(polyline, vertices);
+        polyline = null;
+      } else if (record.type === 'SECTION') {
+        section = field(record, 2);
+      } else if (record.type === 'ENDSEC') {
+        section = null;
+      } else if (record.type === 'EOF') {
+        eof = true;
+        break;
+      } else if (section === 'TABLES' &amp;&amp; record.type === 'LAYER') {
+        const name = field(record, 2);
+        if (name) layers.set(name.toUpperCase(), {
+          color: rgb(record), hidden: Number(field(record, 62)) &lt; 0 || Boolean(Number(field(record, 70)) &amp; 1),
+        });
+      } else if (section === 'ENTITIES') {
+        if (record.type === 'POLYLINE') {
+          polyline = record;
+          vertices = [];
+        } else {
+          addEntity(record);
+        }
+      }
+    }
+    if (!eof || section) throw new Error('Incomplete DXF file.');
+  } catch (e) {
+    return { paths: [], error: 'Unable to import DXF: ' + e.message };
+  }
+
+  const summary = [...skipped].map(([type, count]) => count + ' ' + type).join(', ');
+  return {
+    format: 'dxf', paths, viewBox: null,
+    warning: summary ? 'Skipped DXF entities: ' + summary : null,
+    error: paths.length ? null : 'No supported 2D geometry found in the DXF.',
+  };
+}
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-App.html">App</a></li><li><a href="module-CanvasContainer.html">CanvasContainer</a></li><li><a href="module-ColorModeModal.html">ColorModeModal</a></li><li><a href="module-ColorPicker.html">ColorPicker</a></li><li><a href="module-DashPicker.html">DashPicker</a></li><li><a href="module-FileBar.html">FileBar</a></li><li><a href="module-FillControl.html">FillControl</a></li><li><a href="module-FontPicker.html">FontPicker</a></li><li><a href="module-Footer.html">Footer</a></li><li><a href="module-ImportShapesModal.html">ImportShapesModal</a></li><li><a href="module-LanguageModal.html">LanguageModal</a></li><li><a href="module-LayoutAidsBar.html">LayoutAidsBar</a></li><li><a href="module-ModuleModal.html">ModuleModal</a></li><li><a href="module-ModuleTools.html">ModuleTools</a></li><li><a href="module-MoreToolsCollapsible.html">MoreToolsCollapsible</a></li><li><a href="module-NumberControl.html">NumberControl</a></li><li><a href="module-ObjBar.html">ObjBar</a></li><li><a href="module-PointControl.html">PointControl</a></li><li><a href="module-PopupSelectControl.html">PopupSelectControl</a></li><li><a href="module-RayDensityBar.html">RayDensityBar</a></li><li><a href="module-SaveModal.html">SaveModal</a></li><li><a href="module-SettingsBar.html">SettingsBar</a></li><li><a href="module-SettingsList.html">SettingsList</a></li><li><a href="module-SettingsWarning.html">SettingsWarning</a></li><li><a href="module-Sidebar.html">Sidebar</a></li><li><a href="module-SimulationEngineModal.html">SimulationEngineModal</a></li><li><a href="module-SimulatorControls.html">SimulatorControls</a></li><li><a href="module-SizePicker.html">SizePicker</a></li><li><a href="module-StatusArea.html">StatusArea</a></li><li><a href="module-StrokeControl.html">StrokeControl</a></li><li><a href="module-TextControl.html">TextControl</a></li><li><a href="module-TextInput.html">TextInput</a></li><li><a href="module-ThemeModal.html">ThemeModal</a></li><li><a href="module-ThemeOptionsList.html">ThemeOptionsList</a></li><li><a href="module-ToggleControl.html">ToggleControl</a></li><li><a href="module-ToolItem.html">ToolItem</a></li><li><a href="module-Toolbar.html">Toolbar</a></li><li><a href="module-ToolsBar.html">ToolsBar</a></li><li><a href="module-ToolsCategory.html">ToolsCategory</a></li><li><a href="module-ToolsList.html">ToolsList</a></li><li><a href="module-ViewBar.html">ViewBar</a></li><li><a href="module-VirtualKeyboard.html">VirtualKeyboard</a></li><li><a href="module-WelcomeMessage.html">WelcomeMessage</a></li><li><a href="module-ZoomControl.html">ZoomControl</a></li><li><a href="module-app_.html">app</a></li><li><a href="module-shapeImport.html">shapeImport</a></li><li><a href="module-svgImport.html">svgImport</a></li></ul><h3>Namespaces</h3><ul><li><a href="geometry.html">geometry</a></li><li><a href="sceneObjs.html">sceneObjs</a></li></ul><h3>Classes</h3><ul><li><a href="BaseFilter.html">BaseFilter</a></li><li><a href="BaseGlass.html">BaseGlass</a></li><li><a href="BaseGrinGlass.html">BaseGrinGlass</a></li><li><a href="BaseSceneObj.html">BaseSceneObj</a></li><li><a href="CanvasRenderer.html">CanvasRenderer</a></li><li><a href="CpuSimulationEngine.html">CpuSimulationEngine</a></li><li><a href="DegenerateCurveError.html">DegenerateCurveError</a></li><li><a href="Editor.html">Editor</a></li><li><a href="FloatColorRenderer.html">FloatColorRenderer</a></li><li><a href="JsonEditorService.html">JsonEditorService</a></li><li><a href="Mouse.html">Mouse</a></li><li><a href="ObjBar.html">ObjBar</a></li><li><a href="PrimitiveBasedSimulator.html">PrimitiveBasedSimulator</a></li><li><a href="Scene.html">Scene</a></li><li><a href="Simulator.html">Simulator</a></li><li><a href="TexExprParser.html">TexExprParser</a></li><li><a href="WebGpuCanvasRayRasterizer.html">WebGpuCanvasRayRasterizer</a></li><li><a href="WebGpuInitialMembershipStage.html">WebGpuInitialMembershipStage</a></li><li><a href="WebGpuMegakernelStaticSceneStorage.html">WebGpuMegakernelStaticSceneStorage</a></li><li><a href="WebGpuReadyRayRenderer.html">WebGpuReadyRayRenderer</a></li><li><a href="WebGpuSimulationEngine.html">WebGpuSimulationEngine</a></li><li><a href="WebGpuSimulationRun.html">WebGpuSimulationRun</a></li><li><a href="sceneObjs.AngleSource.html">AngleSource</a></li><li><a href="sceneObjs.Aperture.html">Aperture</a></li><li><a href="sceneObjs.ArcMirror.html">ArcMirror</a></li><li><a href="sceneObjs.BaseCustomSurface.html">BaseCustomSurface</a></li><li><a href="sceneObjs.Beam.html">Beam</a></li><li><a href="sceneObjs.BeamSplitter.html">BeamSplitter</a></li><li><a href="sceneObjs.Blocker.html">Blocker</a></li><li><a href="sceneObjs.CircleBlocker.html">CircleBlocker</a></li><li><a href="sceneObjs.CircleGlass.html">CircleGlass</a></li><li><a href="sceneObjs.CircleGrinGlass.html">CircleGrinGlass</a></li><li><a href="sceneObjs.ConcaveDiffractionGrating.html">ConcaveDiffractionGrating</a></li><li><a href="sceneObjs.CropBox.html">CropBox</a></li><li><a href="sceneObjs.CurveGlass.html">CurveGlass</a></li><li><a href="sceneObjs.CurveGrinGlass.html">CurveGrinGlass</a></li><li><a href="sceneObjs.CurveMirror.html">CurveMirror</a></li><li><a href="sceneObjs.CustomArcSurface.html">CustomArcSurface</a></li><li><a href="sceneObjs.CustomCurveSurface.html">CustomCurveSurface</a></li><li><a href="sceneObjs.CustomGlass.html">CustomGlass</a></li><li><a href="sceneObjs.CustomMirror.html">CustomMirror</a></li><li><a href="sceneObjs.CustomParamSurface.html">CustomParamSurface</a></li><li><a href="sceneObjs.CustomSurface.html">CustomSurface</a></li><li><a href="sceneObjs.Detector.html">Detector</a></li><li><a href="sceneObjs.DiffractionGrating.html">DiffractionGrating</a></li><li><a href="sceneObjs.Drawing.html">Drawing</a></li><li><a href="sceneObjs.Glass.html">Glass</a></li><li><a href="sceneObjs.GrinGlass.html">GrinGlass</a></li><li><a href="sceneObjs.Handle.html">Handle</a></li><li><a href="sceneObjs.IdealLens.html">IdealLens</a></li><li><a href="sceneObjs.IdealMirror.html">IdealMirror</a></li><li><a href="sceneObjs.LineArrow.html">LineArrow</a></li><li><a href="sceneObjs.Mirror.html">Mirror</a></li><li><a href="sceneObjs.ModuleObj.html">ModuleObj</a></li><li><a href="sceneObjs.ParabolicMirror.html">ParabolicMirror</a></li><li><a href="sceneObjs.ParamGlass.html">ParamGlass</a></li><li><a href="sceneObjs.ParamGrinGlass.html">ParamGrinGlass</a></li><li><a href="sceneObjs.ParamMirror.html">ParamMirror</a></li><li><a href="sceneObjs.PlaneGlass.html">PlaneGlass</a></li><li><a href="sceneObjs.PointSource.html">PointSource</a></li><li><a href="sceneObjs.Protractor.html">Protractor</a></li><li><a href="sceneObjs.Ruler.html">Ruler</a></li><li><a href="sceneObjs.SingleRay.html">SingleRay</a></li><li><a href="sceneObjs.SphericalLens.html">SphericalLens</a></li><li><a href="sceneObjs.TextLabel.html">TextLabel</a></li></ul><h3>Events</h3><ul><li><a href="Editor.html#event:handleCreationHint">handleCreationHint</a></li><li><a href="Editor.html#event:mouseCoordinateChange">mouseCoordinateChange</a></li><li><a href="Editor.html#event:newAction">newAction</a></li><li><a href="Editor.html#event:newUndoPoint">newUndoPoint</a></li><li><a href="Editor.html#event:objectBodyClick">objectBodyClick</a></li><li><a href="Editor.html#event:positioningEnd">positioningEnd</a></li><li><a href="Editor.html#event:positioningStart">positioningStart</a></li><li><a href="Editor.html#event:redo">redo</a></li><li><a href="Editor.html#event:requestPositioningComfirm">requestPositioningComfirm</a></li><li><a href="Editor.html#event:scaleChange">scaleChange</a></li><li><a href="Editor.html#event:sceneLoaded">sceneLoaded</a></li><li><a href="Editor.html#event:selectionChange">selectionChange</a></li><li><a href="Editor.html#event:undo">undo</a></li><li><a href="ObjBar.html#event:edit">edit</a></li><li><a href="ObjBar.html#event:editEnd">editEnd</a></li><li><a href="ObjBar.html#event:requestUpdate">requestUpdate</a></li><li><a href="ObjBar.html#event:showAdvancedEnabled">showAdvancedEnabled</a></li><li><a href="Simulator.html#event:lightLayerSyncChange">lightLayerSyncChange</a></li><li><a href="Simulator.html#event:simulationComplete">simulationComplete</a></li><li><a href="Simulator.html#event:simulationPause">simulationPause</a></li><li><a href="Simulator.html#event:simulationStart">simulationStart</a></li><li><a href="Simulator.html#event:simulationStop">simulationStop</a></li><li><a href="Simulator.html#event:update">update</a></li><li><a href="global.html#event:deviceChange">deviceChange</a></li><li><a href="global.html#event:requestUpdateErrorAndWarning">requestUpdateErrorAndWarning</a></li><li><a href="global.html#event:webglContextLost">webglContextLost</a></li></ul><h3>Global</h3><ul><li><a href="global.html#BACKTICK_HIGHLIGHT_MATCH_CLASS">BACKTICK_HIGHLIGHT_MATCH_CLASS</a></li><li><a href="global.html#CircleObjMixin">CircleObjMixin</a></li><li><a href="global.html#CurveObjMixin">CurveObjMixin</a></li><li><a href="global.html#DATA_VERSION">DATA_VERSION</a></li><li><a href="global.html#DEFAULT_SIMULATION_ENGINE_CONFIGS">DEFAULT_SIMULATION_ENGINE_CONFIGS</a></li><li><a href="global.html#FLOAT32_EPSILON">FLOAT32_EPSILON</a></li><li><a href="global.html#FN1">FN1</a></li><li><a href="global.html#FORMULA_MODULE_TOOLTIP_MAX_LINES">FORMULA_MODULE_TOOLTIP_MAX_LINES</a></li><li><a href="global.html#FOR_IF_DEFAULTS">FOR_IF_DEFAULTS</a></li><li><a href="global.html#GREEK_SYMBOL">GREEK_SYMBOL</a></li><li><a href="global.html#JSON_INNER_COLLAPSE_THRESHOLD">JSON_INNER_COLLAPSE_THRESHOLD</a></li><li><a href="global.html#LITERAL_NUMERIC_TOKEN">LITERAL_NUMERIC_TOKEN</a></li><li><a href="global.html#LineObjMixin">LineObjMixin</a></li><li><a href="global.html#MODULE_EDITOR_LIST">MODULE_EDITOR_LIST</a></li><li><a href="global.html#PARAM_CURVE_POINT_TOLERANCE">PARAM_CURVE_POINT_TOLERANCE</a></li><li><a href="global.html#PAREN_HIGHLIGHT_MATCH_CLASS">PAREN_HIGHLIGHT_MATCH_CLASS</a></li><li><a href="global.html#PRIMITIVE_CURVE_REFERENCE_PREFIX">PRIMITIVE_CURVE_REFERENCE_PREFIX</a></li><li><a href="global.html#ParamCurveObjMixin">ParamCurveObjMixin</a></li><li><a href="global.html#_applyPiecesJoinedWarning">_applyPiecesJoinedWarning</a></li><li><a href="global.html#_ensureCubicBezierPathReady">_ensureCubicBezierPathReady</a></li><li><a href="global.html#_pathPairToHermiteBezier">_pathPairToHermiteBezier</a></li><li><a href="global.html#allocateInteractionIndexBuffers">allocateInteractionIndexBuffers</a></li><li><a href="global.html#appendPartialDerivatives">appendPartialDerivatives</a></li><li><a href="global.html#applyTextareaAutoResize">applyTextareaAutoResize</a></li><li><a href="global.html#arePiecesJoined">arePiecesJoined</a></li><li><a href="global.html#buildBacktickHighlightHtml">buildBacktickHighlightHtml</a></li><li><a href="global.html#buildBvh">buildBvh</a></li><li><a href="global.html#buildModuleInstanceTooltipHtml">buildModuleInstanceTooltipHtml</a></li><li><a href="global.html#buildParenHighlightHtml">buildParenHighlightHtml</a></li><li><a href="global.html#checkRayIntersectsShape">checkRayIntersectsShape</a></li><li><a href="global.html#clampWebGpuParameterToF32">clampWebGpuParameterToF32</a></li><li><a href="global.html#collapseBinaryBvh">collapseBinaryBvh</a></li><li><a href="global.html#collapseRedundantNestedParentheses">collapseRedundantNestedParentheses</a></li><li><a href="global.html#collectPointPaths">collectPointPaths</a></li><li><a href="global.html#collectRayPowerQueue">collectRayPowerQueue</a></li><li><a href="global.html#collectReferencedParameterNames">collectReferencedParameterNames</a></li><li><a href="global.html#combineDags">combineDags</a></li><li><a href="global.html#compileParametricDerivative">compileParametricDerivative</a></li><li><a href="global.html#controlPointIndexAfterReorder">controlPointIndexAfterReorder</a></li><li><a href="global.html#countCurveRayCrossings">countCurveRayCrossings</a></li><li><a href="global.html#countIntersections">countIntersections</a></li><li><a href="global.html#createArcOrLineCurve">createArcOrLineCurve</a></li><li><a href="global.html#createCpuDetectorResults">createCpuDetectorResults</a></li><li><a href="global.html#createCustomSurfacePrimitive">createCustomSurfacePrimitive</a></li><li><a href="global.html#createDagClosureEvaluator">createDagClosureEvaluator</a></li><li><a href="global.html#createDagEvaluator">createDagEvaluator</a></li><li><a href="global.html#createDagWgslSpecialization">createDagWgslSpecialization</a></li><li><a href="global.html#createInteractionCandidate">createInteractionCandidate</a></li><li><a href="global.html#createInteractionCandidateContext">createInteractionCandidateContext</a></li><li><a href="global.html#createInteractionIndexBuffers">createInteractionIndexBuffers</a></li><li><a href="global.html#createInteractionTypeLayout">createInteractionTypeLayout</a></li><li><a href="global.html#createMegakernelCollectorShader">createMegakernelCollectorShader</a></li><li><a href="global.html#createMegakernelInitialShader">createMegakernelInitialShader</a></li><li><a href="global.html#createMegakernelQueueLayout">createMegakernelQueueLayout</a></li><li><a href="global.html#createRegionMembershipResult">createRegionMembershipResult</a></li><li><a href="global.html#createSampledPrimitiveCurveEntries">createSampledPrimitiveCurveEntries</a></li><li><a href="global.html#createWebGpuDagPrograms">createWebGpuDagPrograms</a></li><li><a href="global.html#createWebGpuExecutionPlan">createWebGpuExecutionPlan</a></li><li><a href="global.html#createWebGpuMegakernelShader">createWebGpuMegakernelShader</a></li><li><a href="global.html#createWebGpuRawTraceShader">createWebGpuRawTraceShader</a></li><li><a href="global.html#createWebGpuTraceSceneData">createWebGpuTraceSceneData</a></li><li><a href="global.html#createWebGpuTraceSceneDeclaration">createWebGpuTraceSceneDeclaration</a></li><li><a href="global.html#deepEqual">deepEqual</a></li><li><a href="global.html#deriveWebGpuWavelengthRange">deriveWebGpuWavelengthRange</a></li><li><a href="global.html#distancePointToSegment">distancePointToSegment</a></li><li><a href="global.html#draftsToCommittedValue">draftsToCommittedValue</a></li><li><a href="global.html#drawConstruction">drawConstruction</a></li><li><a href="global.html#drawControlHandles">drawControlHandles</a></li><li><a href="global.html#drawPath">drawPath</a></li><li><a href="global.html#drawPreparedCurve">drawPreparedCurve</a></li><li><a href="global.html#drawPreparedRegion">drawPreparedRegion</a></li><li><a href="global.html#ensureCurveIntersectionNormal">ensureCurveIntersectionNormal</a></li><li><a href="global.html#equationDisplayToValue">equationDisplayToValue</a></li><li><a href="global.html#equationValueForListDisplay">equationValueForListDisplay</a></li><li><a href="global.html#equationValueToDisplay">equationValueToDisplay</a></li><li><a href="global.html#estimateAmbiguousRayWarningPowerThreshold">estimateAmbiguousRayWarningPowerThreshold</a></li><li><a href="global.html#estimateDagRanges">estimateDagRanges</a></li><li><a href="global.html#estimateWebGpuParameterRanges">estimateWebGpuParameterRanges</a></li><li><a href="global.html#evaluatePreparedCurve">evaluatePreparedCurve</a></li><li><a href="global.html#extractNonDefaults">extractNonDefaults</a></li><li><a href="global.html#extractNumbersAsParameters">extractNumbersAsParameters</a></li><li><a href="global.html#finalizeInteractionCandidate">finalizeInteractionCandidate</a></li><li><a href="global.html#findMatchingBraceEnd">findMatchingBraceEnd</a></li><li><a href="global.html#findMatchingParenPair">findMatchingParenPair</a></li><li><a href="global.html#findMathBlockRanges">findMathBlockRanges</a></li><li><a href="global.html#findPrimitiveCurveReferenceSpans">findPrimitiveCurveReferenceSpans</a></li><li><a href="global.html#findUnjoinedPieces">findUnjoinedPieces</a></li><li><a href="global.html#findValidJsonObjectSpans">findValidJsonObjectSpans</a></li><li><a href="global.html#formatKeyPath">formatKeyPath</a></li><li><a href="global.html#formatPrimitiveCurveReference">formatPrimitiveCurveReference</a></li><li><a href="global.html#formatStatusLineHtml">formatStatusLineHtml</a></li><li><a href="global.html#formatTooltipNumber">formatTooltipNumber</a></li><li><a href="global.html#formulaDisplayToValue">formulaDisplayToValue</a></li><li><a href="global.html#generateDagJsEvaluator">generateDagJsEvaluator</a></li><li><a href="global.html#getAllByKeyPath">getAllByKeyPath</a></li><li><a href="global.html#getCurveBounds">getCurveBounds</a></li><li><a href="global.html#getEffectiveRayPowerOptions">getEffectiveRayPowerOptions</a></li><li><a href="global.html#getInteractionTypeIndex">getInteractionTypeIndex</a></li><li><a href="global.html#getIntersectionTolerancePolicy">getIntersectionTolerancePolicy</a></li><li><a href="global.html#getNextModuleIdentifierName">getNextModuleIdentifierName</a></li><li><a href="global.html#getRayIntersections">getRayIntersections</a></li><li><a href="global.html#getRayIntersectionsCubicBezier">getRayIntersectionsCubicBezier</a></li><li><a href="global.html#getRayIntersectionsLinear">getRayIntersectionsLinear</a></li><li><a href="global.html#getRoundingErrorFactor">getRoundingErrorFactor</a></li><li><a href="global.html#initPath">initPath</a></li><li><a href="global.html#intersectCurve">intersectCurve</a></li><li><a href="global.html#isAtomicExpr">isAtomicExpr</a></li><li><a href="global.html#isClosed">isClosed</a></li><li><a href="global.html#isFormula">isFormula</a></li><li><a href="global.html#isFormulaValueSupported">isFormulaValueSupported</a></li><li><a href="global.html#isInside">isInside</a></li><li><a href="global.html#isLiteralBooleanFieldValue">isLiteralBooleanFieldValue</a></li><li><a href="global.html#isLiteralNumericFieldValue">isLiteralNumericFieldValue</a></li><li><a href="global.html#isNonBasicProperty">isNonBasicProperty</a></li><li><a href="global.html#isNonDefault">isNonDefault</a></li><li><a href="global.html#isOnBoundary">isOnBoundary</a></li><li><a href="global.html#isOutside">isOutside</a></li><li><a href="global.html#isPointHardcoded">isPointHardcoded</a></li><li><a href="global.html#isPositivelyOriented">isPositivelyOriented</a></li><li><a href="global.html#isSourceIndexArray">isSourceIndexArray</a></li><li><a href="global.html#isTextareaAutoResizeMeasurable">isTextareaAutoResizeMeasurable</a></li><li><a href="global.html#isValidFormulaParameterName">isValidFormulaParameterName</a></li><li><a href="global.html#latexToMathJS">latexToMathJS</a></li><li><a href="global.html#mathJSToLatex">mathJSToLatex</a></li><li><a href="global.html#mergeWithDefaults">mergeWithDefaults</a></li><li><a href="global.html#newlinesToBr">newlinesToBr</a></li><li><a href="global.html#nextDuplicateIdentifier">nextDuplicateIdentifier</a></li><li><a href="global.html#normalizeNumericStrings">normalizeNumericStrings</a></li><li><a href="global.html#normalizeParsedEquationAST">normalizeParsedEquationAST</a></li><li><a href="global.html#observeTextareasResizeWhenVisible">observeTextareasResizeWhenVisible</a></li><li><a href="global.html#packWebGpuScene">packWebGpuScene</a></li><li><a href="global.html#parseDxf">parseDxf</a></li><li><a href="global.html#parseFormula">parseFormula</a></li><li><a href="global.html#populateObjBarShape">populateObjBarShape</a></li><li><a href="global.html#prepareCpuOutgoingRayData">prepareCpuOutgoingRayData</a></li><li><a href="global.html#prepareCurve">prepareCurve</a></li><li><a href="global.html#preprocessPrimitives">preprocessPrimitives</a></li><li><a href="global.html#promptNewModuleName">promptNewModuleName</a></li><li><a href="global.html#promptNewModuleNameForHandle">promptNewModuleNameForHandle</a></li><li><a href="global.html#recordWebGpuRecompilationNeeds">recordWebGpuRecompilationNeeds</a></li><li><a href="global.html#renderCpuRay">renderCpuRay</a></li><li><a href="global.html#resetInteractionIndexBuffers">resetInteractionIndexBuffers</a></li><li><a href="global.html#resolvePrimitiveSimulatorConfig">resolvePrimitiveSimulatorConfig</a></li><li><a href="global.html#resolveSimulationEngineConfig">resolveSimulationEngineConfig</a></li><li><a href="global.html#sanitizePastedJson">sanitizePastedJson</a></li><li><a href="global.html#setByKeyPath">setByKeyPath</a></li><li><a href="global.html#setViewportSize">setViewportSize</a></li><li><a href="global.html#solveQuadraticRoots">solveQuadraticRoots</a></li><li><a href="global.html#splitTexCommaArgs">splitTexCommaArgs</a></li><li><a href="global.html#splitTopLevelCommas">splitTopLevelCommas</a></li><li><a href="global.html#stableRaySamplingPhase">stableRaySamplingPhase</a></li><li><a href="global.html#stripJsonComments">stripJsonComments</a></li><li><a href="global.html#stripMarkdownCodeFence">stripMarkdownCodeFence</a></li><li><a href="global.html#stripParenChain">stripParenChain</a></li><li><a href="global.html#stripRedundantParensForLatex">stripRedundantParensForLatex</a></li><li><a href="global.html#substituteDagParameters">substituteDagParameters</a></li><li><a href="global.html#suggestNewModuleName">suggestNewModuleName</a></li><li><a href="global.html#templatePointLockState">templatePointLockState</a></li><li><a href="global.html#textHasBacktickBlocks">textHasBacktickBlocks</a></li><li><a href="global.html#toJSON">toJSON</a></li><li><a href="global.html#tooltipAllTupleRowsConstant">tooltipAllTupleRowsConstant</a></li><li><a href="global.html#tooltipMantissaDecimalPlaces">tooltipMantissaDecimalPlaces</a></li><li><a href="global.html#tooltipPointTupleEqual">tooltipPointTupleEqual</a></li><li><a href="global.html#tooltipValueEqualForCollapse">tooltipValueEqualForCollapse</a></li><li><a href="global.html#tracePath">tracePath</a></li><li><a href="global.html#traceSceneCapacityCounts">traceSceneCapacityCounts</a></li><li><a href="global.html#traverseBvhForInteraction">traverseBvhForInteraction</a></li><li><a href="global.html#traverseBvhForRegionMembership">traverseBvhForRegionMembership</a></li><li><a href="global.html#unwrapParenInCallableArgs">unwrapParenInCallableArgs</a></li><li><a href="global.html#updateInteractionCandidate">updateInteractionCandidate</a></li><li><a href="global.html#useBacktickHighlightLayer">useBacktickHighlightLayer</a></li><li><a href="global.html#useParenHighlightLayer">useParenHighlightLayer</a></li><li><a href="global.html#usePreferencesStore">usePreferencesStore</a></li><li><a href="global.html#useSceneStore">useSceneStore</a></li><li><a href="global.html#useStatus">useStatus</a></li><li><a href="global.html#useStatusStore">useStatusStore</a></li><li><a href="global.html#useThemeStore">useThemeStore</a></li><li><a href="global.html#useWebGpuTraceScene">useWebGpuTraceScene</a></li><li><a href="global.html#vTooltipPopover">vTooltipPopover</a></li><li><a href="global.html#validateDagNodeLabel">validateDagNodeLabel</a></li><li><a href="global.html#validateFormulaNodeLabel">validateFormulaNodeLabel</a></li><li><a href="global.html#validateNestedKeys">validateNestedKeys</a></li><li><a href="global.html#validateNumericEpsilon">validateNumericEpsilon</a></li><li><a href="global.html#validateWebGpuSpatialBounds">validateWebGpuSpatialBounds</a></li><li><a href="global.html#valueToFormulaDisplay">valueToFormulaDisplay</a></li><li><a href="global.html#versionUpdate">versionUpdate</a></li><li><a href="global.html#viewportCenterSceneCoords">viewportCenterSceneCoords</a></li><li><a href="global.html#writeCpuOutgoingRays">writeCpuOutgoingRays</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.4</a>
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

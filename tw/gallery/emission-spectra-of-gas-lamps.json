@@ -1,0 +1,678 @@
+{
+  "name": "氣體放電燈的發射光譜",
+  "version": 5,
+  "objs": [
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 240
+      },
+      "p2": {
+        "x": 590,
+        "y": 260
+      },
+      "brightness": 9.6,
+      "wavelength": 656
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 240
+      },
+      "p2": {
+        "x": 590,
+        "y": 260
+      },
+      "brightness": 6.1,
+      "wavelength": 486
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 240
+      },
+      "p2": {
+        "x": 590,
+        "y": 260
+      },
+      "wavelength": 434
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 240
+      },
+      "p2": {
+        "x": 590,
+        "y": 260
+      },
+      "brightness": 0.15,
+      "wavelength": 410
+    },
+    {
+      "type": "Aperture",
+      "p1": {
+        "x": 700,
+        "y": 438
+      },
+      "p2": {
+        "x": 700.25,
+        "y": 381.75
+      },
+      "p3": {
+        "x": 700.1236666798352,
+        "y": 410.17499703708086
+      },
+      "p4": {
+        "x": 700.1263333201648,
+        "y": 409.57500296291914
+      }
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 1,
+      "wavelength": 595
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 0.1,
+      "wavelength": 532
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 0.18,
+      "wavelength": 538
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 0.195,
+      "wavelength": 543
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 0.98,
+      "wavelength": 600
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 0.71,
+      "wavelength": 605
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 0.76,
+      "wavelength": 625
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 0.56,
+      "wavelength": 635
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 0.56,
+      "wavelength": 650
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 0.33,
+      "wavelength": 669
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 320
+      },
+      "p2": {
+        "x": 590,
+        "y": 340
+      },
+      "brightness": 0.25,
+      "wavelength": 615
+    },
+    {
+      "type": "CustomGlass",
+      "p1": {
+        "x": 900,
+        "y": 444
+      },
+      "p2": {
+        "x": 900,
+        "y": 384
+      },
+      "eqn2": "-0.25x^2+0.35",
+      "curveStepSize": 1,
+      "partialReflect": false
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 400
+      },
+      "p2": {
+        "x": 590,
+        "y": 420
+      },
+      "brightness": 0.85,
+      "wavelength": 405
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 400
+      },
+      "p2": {
+        "x": 590,
+        "y": 420
+      },
+      "brightness": 0.95,
+      "wavelength": 436
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 400
+      },
+      "p2": {
+        "x": 590,
+        "y": 420
+      },
+      "brightness": 0.1,
+      "wavelength": 500
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 400
+      },
+      "p2": {
+        "x": 590,
+        "y": 420
+      },
+      "brightness": 0.85,
+      "wavelength": 545
+    },
+    {
+      "type": "Beam",
+      "p1": {
+        "x": 590,
+        "y": 400
+      },
+      "p2": {
+        "x": 590,
+        "y": 420
+      },
+      "brightness": 0.6,
+      "wavelength": 580
+    },
+    {
+      "type": "Glass",
+      "path": [
+        {
+          "x": 710,
+          "y": 418,
+          "arc": false
+        },
+        {
+          "x": 710,
+          "y": 398,
+          "arc": false
+        },
+        {
+          "x": 770,
+          "y": 418,
+          "arc": false
+        }
+      ],
+      "refIndex": 1.57,
+      "cauchyB": 0.02,
+      "partialReflect": false
+    },
+    {
+      "type": "CustomGlass",
+      "p1": {
+        "x": 796,
+        "y": 424
+      },
+      "p2": {
+        "x": 796,
+        "y": 404
+      },
+      "eqn2": "0.5x^2+0.1",
+      "curveStepSize": 1,
+      "partialReflect": false
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 700,
+        "y": 438
+      },
+      "p2": {
+        "x": 870,
+        "y": 438
+      }
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 900,
+        "y": 444
+      },
+      "p2": {
+        "x": 880,
+        "y": 444
+      }
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 880.75,
+        "y": 444.25
+      },
+      "p2": {
+        "x": 869,
+        "y": 437.75
+      }
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 700,
+        "y": 383
+      },
+      "p2": {
+        "x": 900,
+        "y": 383
+      }
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 900,
+        "y": 286
+      },
+      "p2": {
+        "x": 880,
+        "y": 286
+      }
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 880.75,
+        "y": 286.25
+      },
+      "p2": {
+        "x": 869,
+        "y": 279.75
+      }
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 700,
+        "y": 280
+      },
+      "p2": {
+        "x": 870,
+        "y": 280
+      }
+    },
+    {
+      "type": "Aperture",
+      "p1": {
+        "x": 700,
+        "y": 280
+      },
+      "p2": {
+        "x": 700.25,
+        "y": 223.75
+      },
+      "p3": {
+        "x": 700.1236666798352,
+        "y": 252.17499703708086
+      },
+      "p4": {
+        "x": 700.1263333201648,
+        "y": 251.57500296291914
+      }
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 700,
+        "y": 225
+      },
+      "p2": {
+        "x": 900,
+        "y": 225
+      }
+    },
+    {
+      "type": "Glass",
+      "path": [
+        {
+          "x": 710,
+          "y": 260,
+          "arc": false
+        },
+        {
+          "x": 710,
+          "y": 240,
+          "arc": false
+        },
+        {
+          "x": 770,
+          "y": 260,
+          "arc": false
+        }
+      ],
+      "refIndex": 1.57,
+      "cauchyB": 0.02,
+      "partialReflect": false
+    },
+    {
+      "type": "CustomGlass",
+      "p1": {
+        "x": 796,
+        "y": 266
+      },
+      "p2": {
+        "x": 796,
+        "y": 246
+      },
+      "eqn2": "0.5x^2+0.1",
+      "curveStepSize": 1,
+      "partialReflect": false
+    },
+    {
+      "type": "CustomGlass",
+      "p1": {
+        "x": 900,
+        "y": 286
+      },
+      "p2": {
+        "x": 900,
+        "y": 226
+      },
+      "eqn2": "-0.25x^2+0.35",
+      "curveStepSize": 1,
+      "partialReflect": false
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 900,
+        "y": 364
+      },
+      "p2": {
+        "x": 880,
+        "y": 364
+      }
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 880.75,
+        "y": 364.25
+      },
+      "p2": {
+        "x": 869,
+        "y": 357.75
+      }
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 700,
+        "y": 358
+      },
+      "p2": {
+        "x": 870,
+        "y": 358
+      }
+    },
+    {
+      "type": "Aperture",
+      "p1": {
+        "x": 700,
+        "y": 358
+      },
+      "p2": {
+        "x": 700.25,
+        "y": 301.75
+      },
+      "p3": {
+        "x": 700.1236666798352,
+        "y": 330.17499703708086
+      },
+      "p4": {
+        "x": 700.1263333201648,
+        "y": 329.57500296291914
+      }
+    },
+    {
+      "type": "Blocker",
+      "p1": {
+        "x": 700,
+        "y": 303
+      },
+      "p2": {
+        "x": 900,
+        "y": 303
+      }
+    },
+    {
+      "type": "Glass",
+      "path": [
+        {
+          "x": 710,
+          "y": 338,
+          "arc": false
+        },
+        {
+          "x": 710,
+          "y": 318,
+          "arc": false
+        },
+        {
+          "x": 770,
+          "y": 338,
+          "arc": false
+        }
+      ],
+      "refIndex": 1.57,
+      "cauchyB": 0.02,
+      "partialReflect": false
+    },
+    {
+      "type": "CustomGlass",
+      "p1": {
+        "x": 796,
+        "y": 344
+      },
+      "p2": {
+        "x": 796,
+        "y": 324
+      },
+      "eqn2": "0.5x^2+0.1",
+      "curveStepSize": 1.5,
+      "partialReflect": false
+    },
+    {
+      "type": "CustomGlass",
+      "p1": {
+        "x": 900,
+        "y": 364
+      },
+      "p2": {
+        "x": 900,
+        "y": 304
+      },
+      "eqn2": "-0.25x^2+0.35",
+      "curveStepSize": 6,
+      "partialReflect": false
+    },
+    {
+      "type": "TextLabel",
+      "x": 570,
+      "y": 257,
+      "text": "氫",
+      "fontSize": 18,
+      "alignment": "right"
+    },
+    {
+      "type": "TextLabel",
+      "x": 570,
+      "y": 340,
+      "text": "氖",
+      "fontSize": 18,
+      "alignment": "right"
+    },
+    {
+      "type": "TextLabel",
+      "x": 570,
+      "y": 420,
+      "text": "汞",
+      "fontSize": 18,
+      "alignment": "right"
+    },
+    {
+      "type": "TextLabel",
+      "x": -40,
+      "y": 250,
+      "text": "電流通過某些氣體時，氣體會發光。\n\n每種氣體都有獨特的發射光譜。"
+    },
+    {
+      "type": "TextLabel",
+      "x": 801,
+      "y": 220,
+      "text": "光譜儀",
+      "alignment": "center"
+    },
+    {
+      "type": "CropBox",
+      "p1": {
+        "x": -123,
+        "y": 142
+      },
+      "p4": {
+        "x": 987,
+        "y": 517
+      }
+    },
+    {
+      "type": "CropBox",
+      "p1": {
+        "x": 575,
+        "y": 147
+      },
+      "p4": {
+        "x": 935,
+        "y": 507
+      }
+    }
+  ],
+  "width": 1665,
+  "height": 930,
+  "rayModeDensity": 2.541107475549931,
+  "gridSize": 10,
+  "origin": {
+    "x": 400.5,
+    "y": 135.5
+  },
+  "scale": 1,
+  "simulateColors": true,
+  "colorMode": "linear",
+  "importedFromBeta": true
+}

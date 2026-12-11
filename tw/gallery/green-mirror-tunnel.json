@@ -1,0 +1,381 @@
+{
+  "name": "綠色鏡子隧道",
+  "version": 5,
+  "modules": {
+    "ContSpectrum": {
+      "numPoints": 2,
+      "params": [
+        "min=380:1:700:380",
+        "step=1:1:100:10",
+        "max=380:1:700:700",
+        "brightness=0.01:0.01:100:50"
+      ],
+      "objs": [
+        {
+          "for": "lambda=min:step:max",
+          "type": "SingleRay",
+          "p1": {
+            "x": "`x_1`",
+            "y": "`y_1`"
+          },
+          "p2": {
+            "x": "`x_2`",
+            "y": "`y_2`"
+          },
+          "wavelength": "`lambda`",
+          "brightness": "`brightness/((max-min)/step)`"
+        }
+      ]
+    }
+  },
+  "objs": [
+    {
+      "type": "TextLabel",
+      "x": 428,
+      "y": 231,
+      "text": "鏡子 1",
+      "fontSize": 12,
+      "alignment": "right"
+    },
+    {
+      "type": "TextLabel",
+      "x": 466,
+      "y": 228,
+      "text": "鏡子 2",
+      "fontSize": 12
+    },
+    {
+      "type": "TextLabel",
+      "x": 576,
+      "y": 477,
+      "text": "光",
+      "alignment": "center"
+    },
+    {
+      "type": "TextLabel",
+      "x": 591,
+      "y": 164,
+      "text": "綠色鏡子隧道效果",
+      "fontSize": 40,
+      "alignment": "center"
+    },
+    {
+      "type": "Mirror",
+      "p1": {
+        "x": 421,
+        "y": 240
+      },
+      "p2": {
+        "x": 421,
+        "y": 420
+      }
+    },
+    {
+      "type": "GrinGlass",
+      "path": [
+        {
+          "x": 426,
+          "y": 420
+        },
+        {
+          "x": 421,
+          "y": 420
+        },
+        {
+          "x": 421,
+          "y": 240
+        },
+        {
+          "x": 426,
+          "y": 240
+        }
+      ],
+      "refIndexFn": "1",
+      "absorptionFn": "\\frac{\\left(1.5+0.0005(\\lambda-510)^2\\right)}{50}",
+      "partialReflect": false
+    },
+    {
+      "type": "GrinGlass",
+      "path": [
+        {
+          "x": 475,
+          "y": 410
+        },
+        {
+          "x": 470,
+          "y": 410
+        },
+        {
+          "x": 470,
+          "y": 230
+        },
+        {
+          "x": 475,
+          "y": 230
+        }
+      ],
+      "refIndexFn": "1",
+      "absorptionFn": "\\frac{\\left(1.5+0.005(\\lambda-515)^2\\right)}{50}",
+      "partialReflect": false
+    },
+    {
+      "type": "Mirror",
+      "p1": {
+        "x": 475,
+        "y": 230
+      },
+      "p2": {
+        "x": 475,
+        "y": 410
+      }
+    },
+    {
+      "type": "TextLabel",
+      "x": 546,
+      "y": 236.5,
+      "text": "一般的鈉鈣玻璃鏡會在反射面上覆蓋一層玻璃，\n用來保護反射面。\n\n每次反射時，反射面和玻璃\n都會吸收少量的光。\n\n由於玻璃中含有雜質，綠光被吸收得略少，\n因此反射影像會略帶綠色。\n\n在鏡子隧道中，光會來回反射多次，\n使綠色更加明顯。",
+      "fontSize": 12
+    },
+    {
+      "type": "LineArrow",
+      "p1": {
+        "x": 382,
+        "y": 387.75
+      },
+      "p2": {
+        "x": 420,
+        "y": 412.75
+      }
+    },
+    {
+      "type": "LineArrow",
+      "p1": {
+        "x": 386.25,
+        "y": 435.5
+      },
+      "p2": {
+        "x": 423.75,
+        "y": 417
+      },
+      "lineStyle": {
+        "color": {
+          "r": 0.289,
+          "g": 0.445,
+          "b": 1,
+          "a": 1
+        },
+        "width": 1,
+        "dash": []
+      }
+    },
+    {
+      "type": "TextLabel",
+      "x": 398.75,
+      "y": 387.25,
+      "text": "反射面",
+      "fontSize": 10,
+      "alignment": "right"
+    },
+    {
+      "type": "TextLabel",
+      "x": 382.75,
+      "y": 446,
+      "text": "玻璃",
+      "fontSize": 10,
+      "alignment": "center",
+      "fillStyle": {
+        "color": {
+          "r": 0.111,
+          "g": 0.656,
+          "b": 1,
+          "a": 1
+        }
+      }
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      }
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 460
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 620
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 580
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 520
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 600
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 560
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 500
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 480
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 440
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 420
+    },
+    {
+      "type": "SingleRay",
+      "p1": {
+        "x": 575,
+        "y": 450
+      },
+      "p2": {
+        "x": 530,
+        "y": 435
+      },
+      "wavelength": 400
+    },
+    {
+      "type": "CropBox",
+      "p1": {
+        "x": 290,
+        "y": 245
+      },
+      "p4": {
+        "x": 515,
+        "y": 470
+      }
+    },
+    {
+      "type": "CropBox",
+      "p1": {
+        "x": 103.10577511724927,
+        "y": 85
+      },
+      "p4": {
+        "x": 1055,
+        "y": 520
+      }
+    }
+  ],
+  "width": 1427.841337324126,
+  "height": 910.9471124413753,
+  "gridSize": 5,
+  "origin": {
+    "x": 134.8677811034384,
+    "y": 152.97355622068767
+  },
+  "scale": 1,
+  "simulateColors": true,
+  "showRayArrows": true,
+  "theme": {
+    "grinGlass": {
+      "color": {
+        "r": 0,
+        "g": 0.325,
+        "a": 0.481
+      }
+    }
+  },
+  "importedFromBeta": true
+}
