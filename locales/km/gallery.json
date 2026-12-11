@@ -205,6 +205,19 @@
     },
     "typesOfSpectrometerDispersiveElements": {
       "prism": "ព្រីស"
+    },
+    "emissionSpectraOfGasLamps": {
+      "spectroscope": "ស្ពិចត្រូទស្សន៍",
+      "mercury": "បារ៉ត",
+      "neon": "ណេអុង",
+      "hydrogen": "អ៊ីដ្រូសែន"
+    },
+    "greenMirrorTunnel": {
+      "reflectivesurface": "ផ្ទៃផ្លាត",
+      "glass1": "កែវ",
+      "light": "ពន្លឺ",
+      "mirror1": "កញ្ចក់ទី១",
+      "mirror2": "កញ្ចក់ទី២"
     }
   }
 }
