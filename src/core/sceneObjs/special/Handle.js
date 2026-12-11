@@ -117,6 +117,9 @@ class Handle extends BaseSceneObj {
     const base = i18next.t('simulator:sceneObjs.Handle.handle');
     if (!detailed) return base;
     const transformation = objData?.transformation || 'default';
+    if (!['default', 'translation', 'xTranslation', 'yTranslation', 'rotation', 'scaling'].includes(transformation)) {
+      return base;
+    }
     const transformationLabel = transformation === 'default'
       ? i18next.t('simulator:common.legacyOption')
       : i18next.t(`simulator:sceneObjs.Handle.transformations.${transformation}`);
