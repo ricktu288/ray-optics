@@ -48,7 +48,7 @@
             :aria-selected="activeTab === 'ai'"
             @click="setActiveTab('ai')"
           >
-            AI <sup class="sidebar-alpha-badge">Alpha</sup>
+            AI <sup class="sidebar-beta-badge">Beta</sup>
           </button>
         </div>
 
@@ -423,7 +423,7 @@ export default {
   outline-offset: 2px;
 }
 
-.sidebar-alpha-badge {
+.sidebar-beta-badge {
   color: rgba(255, 255, 255, 0.67);
 }
 
