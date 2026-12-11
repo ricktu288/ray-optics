@@ -90,6 +90,7 @@
 <script>
 import { computed, ref, watch, onMounted, nextTick } from 'vue'
 import i18next from 'i18next'
+import escapeHtml from 'escape-html'
 import { app } from '../../services/app'
 import * as sceneObjs from '../../../core/sceneObjs.js'
 import { templatePointLockState } from '../../../core/propertyUtils/parametrization.js'
@@ -133,7 +134,7 @@ export default {
       if (!obj || !scene) return ''
       const Ctor = sceneObjs[obj.type]
       if (!Ctor || typeof Ctor.getDescription !== 'function') {
-        return obj.type || ''
+        return typeof obj.type === 'string' ? escapeHtml(obj.type) : ''
       }
       const detailed = !expanded.value
       return Ctor.getDescription(obj, scene, detailed) || ''

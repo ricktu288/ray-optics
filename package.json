@@ -26,7 +26,7 @@
     "jquery": "^3.7.1",
     "json-url": "^4.0.0",
     "mathjs": "^15.2.0",
-    "mathquill": "github:Jutanium/mathquill-webpack",
+    "mathquill": "github:ricktu288/mathquill#8b9418261be260fa17d3f986e4c02c6d338ed1a9",
     "sass": "^1.80.3",
     "sass-loader": "^16.0.2",
     "seedrandom": "^3.0.5",

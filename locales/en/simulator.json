@@ -801,6 +801,99 @@
       "visual": "Visual",
       "code": "Code"
     },
+    "ai": {
+      "errors": {
+        "loading": "The simulator is still loading.",
+        "unsyncedCode": "Resolve pending changes in the Code tab first.",
+        "sceneChanged": "The scene changed while the AI was working. Retry the turn.",
+        "unsupportedScene": "The model did not return a supported scene.",
+        "emptyReply": "The model returned an empty reply.",
+        "loadPuter": "Could not load Puter. Try again.",
+        "readImage": "Could not read the attached image.",
+        "imageUnsupported": "Select a model that accepts images, or remove the attachment.",
+        "unexpectedEdit": "The model returned an unexpected edit request. Try asking for one edit.",
+        "missingScene": "The model did not return scene JSON.",
+        "insufficientCredit": "This request exceeds your available Puter credit. Try a cheaper model or manage billing on Puter.",
+        "puterReply": "Puter could not answer. Try again.",
+        "modelUnavailable": "The selected model is unavailable. Choose a model in AI Settings.",
+        "connectPuter": "Could not connect to Puter."
+      },
+      "connect": {
+        "title": "Edit your scene with AI",
+        "description": "This AI assistant connects to AI models through Puter. You can use it for free up to a monthly limit.",
+        "button": "Connect Puter",
+        "signInHint": "Sign in with Google or another supported account.",
+        "continueSignIn": "Puter is ready. Click Connect Puter again to sign in.",
+        "manageBilling": "Manage billing on Puter",
+        "externalChatbot": "Or use an external chatbot",
+        "sendReminder": "When you send a request, your current scene, message, and attachments are shared with the AI provider through Puter."
+      },
+      "newChat": "New chat",
+      "account": {
+        "quota": "Quota left",
+        "settings": "AI settings",
+        "remaining": "Monthly allowance remaining",
+        "allowanceAmount": "{{remaining}} of {{total}}",
+        "allowanceCredits": "{{remaining}} of {{total}} Puter credits",
+        "purchasedCredits": "Extra credits you buy separately are used after your monthly allowance runs out.",
+        "checking": "Checking monthly allowance…",
+        "unavailable": "Monthly allowance unavailable",
+        "refresh": "Refresh usage",
+        "title": "Puter account",
+        "switchAccount": "Switch account",
+        "signOut": "Sign out",
+        "model": "Model",
+        "chooseModel": "Choose a model",
+        "resetModel": "Reset to default",
+        "expensiveModelHint": "This model may use up your monthly allowance quickly.",
+        "inputPriceHint": "Input cost relative to the default model.",
+        "catalogUnavailable": "Could not load the Puter model catalog.",
+        "retry": "Retry",
+        "noticeTitle": "Note on Puter credits",
+        "notice": "Your monthly Puter allowance is shared between this assistant and any other apps you connect to your Puter account. We recommend checking your Puter usage regularly in case a software issue leads to unintended credit use.",
+        "dismiss": "Dismiss"
+      },
+      "signOutError": "Could not sign out of Puter.",
+      "starters": {
+        "heading": "Example requests",
+        "concrete": {
+          "pointSourceGrid": "Make a module for a grid of point sources",
+          "regularPolygonalMirror": "Make a module for a regular polygonal mirror"
+        },
+        "groupObjects": "Turn {{slot}} into a module",
+        "objectsSlot": "objects in the scene",
+        "addParameter": "Add {{slot}} to the {{module}} module",
+        "parameterSlot": "a parameter",
+        "propertySlot": "property",
+        "parameterReplacement": "a parameter for {{property}}",
+        "image": "Build the optical system shown in {{slot}}",
+        "imageSlot": "an image",
+        "imagePrompt": "Build the optical system shown in the attached image"
+      },
+      "chat": {
+        "you": "You",
+        "assistant": "AI",
+        "restoreAndEdit": "Restore and edit",
+        "confirmRestore": "Restore the scene to before this message?",
+        "repairRequest": "Fix the scene error",
+        "invalidScene": "Invalid scene",
+        "sceneEdited": "Scene edited",
+        "thinking": "Thinking"
+      },
+      "composer": {
+        "largeSceneHint": "The current scene is large. AI edits may use more Puter credits. If you’re creating a standalone module, consider starting in a new scene and importing the module here afterward.",
+        "proposalRepairHint": "The AI returned an invalid scene. Click Send to ask it to fix the result.",
+        "repairHint": "Click Send to request a fix for the scene error.",
+        "message": "Message",
+        "placeholder": "Request a scene edit",
+        "attachImages": "Attach images",
+        "removeImage": "Remove image: {{name}}",
+        "cancelSend": "Cancel request",
+        "send": "Send",
+        "textOnly": "This model accepts text only.",
+        "invalidImage": "Choose PNG, JPEG, WebP, or GIF images up to 5 MB each."
+      }
+    },
     "visual": {
       "tabs": {
         "scene": "Scene",

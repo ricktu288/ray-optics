@@ -1435,8 +1435,9 @@ class Editor {
   /**
    * Called when a change (action) is completed. This function will update the undo data, sync the JSON editor, etc.
    * @param {boolean} fromJsonEditor - Whether the action is from the JSON editor.
+   * @param {boolean} forceUndoPoint - Record this action separately from recent edits.
    */
-  onActionComplete(fromJsonEditor = false) {
+  onActionComplete(fromJsonEditor = false, forceUndoPoint = false) {
     if (this.scene.error) {
       return;
     }
@@ -1449,7 +1450,7 @@ class Editor {
     this.emit('requestUpdateErrorAndWarning');
     this.requireDelayedValidation();
 
-    if (new Date() - this.lastActionTime > Editor.UNDO_INTERVAL && newJSON != oldJSON) {
+    if ((forceUndoPoint || new Date() - this.lastActionTime > Editor.UNDO_INTERVAL) && newJSON != oldJSON) {
       this.undoIndex = (this.undoIndex + 1) % Editor.UNDO_LIMIT;
       this.emit('newUndoPoint');
       

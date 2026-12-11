@@ -51,6 +51,36 @@ class StatusEventEmitter {
 // Create a single instance of the emitter to be shared
 export const statusEmitter = new StatusEventEmitter()
 
+const systemStatus = ref({
+  app: { error: null, warning: null },
+  scene: { error: null, warning: null },
+  simulator: { error: null, warning: null },
+  betaFeatures: [],
+  alphaFeatures: [],
+  objects: []
+})
+
+statusEmitter.on(STATUS_EVENT_NAMES.SYSTEM_STATUS, (status) => {
+  systemStatus.value = status
+})
+
+export const activeErrors = computed(() => {
+  const status = systemStatus.value
+  const errors = []
+
+  if (status.app.error) errors.push(`App: ${status.app.error}`)
+  if (status.scene.error) errors.push(`Scene: ${status.scene.error}`)
+  if (status.simulator.error) errors.push(`Simulator: ${status.simulator.error}`)
+
+  status.objects.forEach(obj => {
+    if (obj.error) {
+      errors.push(`objs[${obj.index}] ${obj.name || obj.type}: ${obj.error}`)
+    }
+  })
+
+  return errors
+})
+
 /**
  * Composable for handling application status including mouse position,
  * simulator metrics, and system status (errors/warnings)
@@ -73,16 +103,6 @@ export function useStatus() {
     isForceStop: false
   })
   
-  // System status state
-  const systemStatus = ref({
-    app: { error: null, warning: null },
-    scene: { error: null, warning: null },
-    simulator: { error: null, warning: null },
-    betaFeatures: [],
-    alphaFeatures: [],
-    objects: []
-  })
-
   // Computed properties
   const formattedMousePosition = computed(() => {
     const pos = mousePosition.value
@@ -138,23 +158,6 @@ export function useStatus() {
     ].filter(Boolean)
   })
 
-  const activeErrors = computed(() => {
-    const status = systemStatus.value
-    const errors = []
-    
-    if (status.app.error) errors.push(`App: ${status.app.error}`)
-    if (status.scene.error) errors.push(`Scene: ${status.scene.error}`)
-    if (status.simulator.error) errors.push(`Simulator: ${status.simulator.error}`)
-    
-    status.objects.forEach(obj => {
-      if (obj.error) {
-        errors.push(`objs[${obj.index}] ${obj.name || obj.type}: ${obj.error}`)
-      }
-    })
-    
-    return errors
-  })
-
   const activeWarnings = computed(() => {
     const status = systemStatus.value
     const warnings = []
@@ -182,10 +185,6 @@ export function useStatus() {
 
   statusEmitter.on(STATUS_EVENT_NAMES.SIMULATOR_STATUS, (status) => {
     simulatorStatus.value = { ...simulatorStatus.value, ...status }
-  })
-
-  statusEmitter.on(STATUS_EVENT_NAMES.SYSTEM_STATUS, (status) => {
-    systemStatus.value = status
   })
 
   return {

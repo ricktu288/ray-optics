@@ -800,6 +800,99 @@
       "visual": "可视化",
       "code": "代码"
     },
+    "ai": {
+      "errors": {
+        "loading": "模拟器仍在加载。",
+        "unsyncedCode": "请先处理代码标签页中尚未同步的更改。",
+        "sceneChanged": "AI 处理请求时场景发生了变化，请重试。",
+        "unsupportedScene": "模型未返回受支持的场景。",
+        "emptyReply": "模型返回了空回复。",
+        "loadPuter": "无法加载 Puter，请重试。",
+        "readImage": "无法读取附加的图片。",
+        "imageUnsupported": "请选择支持图片的模型，或移除附件。",
+        "unexpectedEdit": "模型返回了意外的编辑请求。请尝试一次只请求一项修改。",
+        "missingScene": "模型未返回场景 JSON。",
+        "insufficientCredit": "此请求超出你的 Puter 可用额度。请尝试费用较低的模型，或前往 Puter 管理计费。",
+        "puterReply": "Puter 无法回复，请重试。",
+        "modelUnavailable": "所选模型不可用。请在 AI 设置中选择模型。",
+        "connectPuter": "无法连接到 Puter。"
+      },
+      "connect": {
+        "title": "用 AI 编辑场景",
+        "description": "此 AI 助手通过 Puter 连接到 AI 模型。你可以在每月额度内免费使用。",
+        "button": "连接 Puter",
+        "signInHint": "使用 Google 或其他受支持的账户登录。",
+        "continueSignIn": "Puter 已就绪，请再次点击连接 Puter 以登录。",
+        "manageBilling": "在 Puter 上管理计费",
+        "externalChatbot": "或使用外部聊天机器人",
+        "sendReminder": "发送请求时，当前场景、消息和附件会通过 Puter 分享给 AI 服务提供商。"
+      },
+      "newChat": "新对话",
+      "account": {
+        "quota": "剩余额度",
+        "settings": "AI 设置",
+        "remaining": "每月剩余额度",
+        "allowanceAmount": "{{remaining}} / {{total}}",
+        "allowanceCredits": "{{remaining}} / {{total}} Puter 点数",
+        "purchasedCredits": "每月额度用完后，才会使用你另外购买的点数。",
+        "checking": "正在查询每月额度…",
+        "unavailable": "无法获取每月额度",
+        "refresh": "刷新用量",
+        "title": "Puter 账户",
+        "switchAccount": "切换账户",
+        "signOut": "退出登录",
+        "model": "模型",
+        "chooseModel": "选择模型",
+        "resetModel": "恢复默认模型",
+        "expensiveModelHint": "此模型可能会很快用完你的每月额度。",
+        "inputPriceHint": "输入成本以默认模型为基准。",
+        "catalogUnavailable": "无法加载 Puter 模型列表。",
+        "retry": "重试",
+        "noticeTitle": "Puter 额度说明",
+        "notice": "此助手与你连接到 Puter 账户的其他应用共享每月 Puter 额度。建议定期查看 Puter 用量，以便发现软件问题可能导致的意外额度消耗。",
+        "dismiss": "关闭"
+      },
+      "signOutError": "无法退出 Puter。",
+      "starters": {
+        "heading": "请求示例",
+        "concrete": {
+          "pointSourceGrid": "创建一个点光源阵列模块",
+          "regularPolygonalMirror": "创建一个正多边形反射镜模块"
+        },
+        "groupObjects": "将{{slot}}转换为模块",
+        "objectsSlot": "场景中的对象",
+        "addParameter": "向 {{module}} 模块添加{{slot}}",
+        "parameterSlot": "一个参数",
+        "propertySlot": "属性",
+        "parameterReplacement": "一个用于控制{{property}}的参数",
+        "image": "搭建{{slot}}中的光学系统",
+        "imageSlot": "一张图片",
+        "imagePrompt": "搭建附件图片中的光学系统"
+      },
+      "chat": {
+        "you": "你",
+        "assistant": "AI",
+        "restoreAndEdit": "恢复并编辑",
+        "confirmRestore": "要将场景恢复到发送此消息之前吗？",
+        "repairRequest": "修复场景错误",
+        "invalidScene": "无效场景",
+        "sceneEdited": "已编辑场景",
+        "thinking": "正在思考"
+      },
+      "composer": {
+        "largeSceneHint": "当前场景较大，AI 编辑可能会消耗更多 Puter 额度。如果你要创建独立模块，可以考虑先在新场景中创建，再将模块导入当前场景。",
+        "proposalRepairHint": "AI 返回了无效的场景。点击发送以请求修复结果。",
+        "repairHint": "点击发送以请求修复场景错误。",
+        "message": "消息",
+        "placeholder": "请求修改场景",
+        "attachImages": "添加图片",
+        "removeImage": "移除图片：{{name}}",
+        "cancelSend": "取消请求",
+        "send": "发送",
+        "textOnly": "此模型仅支持文本。",
+        "invalidImage": "请选择 PNG、JPEG、WebP 或 GIF 图片，每张不超过 5 MB。"
+      }
+    },
     "visual": {
       "tabs": {
         "scene": "场景",
