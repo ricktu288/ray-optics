@@ -804,7 +804,7 @@
       "errors": {
         "loading": "模擬器仍在載入。",
         "unsyncedCode": "請先處理程式碼分頁中尚未同步的變更。",
-        "sceneChanged": "AI 處理請求時場景發生了變更，請重試。",
+        "sceneChanged": "AI 處理請求時場景改變了，請重試。",
         "unsupportedScene": "模型未傳回支援的場景。",
         "emptyReply": "模型傳回了空白回覆。",
         "loadPuter": "無法載入 Puter，請重試。",
@@ -814,16 +814,17 @@
         "missingScene": "模型未傳回場景 JSON。",
         "insufficientCredit": "此請求超出你的 Puter 可用額度。請試用費用較低的模型，或前往 Puter 管理帳務。",
         "puterReply": "Puter 無法回覆，請重試。",
+        "modelUnavailable": "所選模型無法使用。請在 AI 設定中選擇模型。",
         "connectPuter": "無法連線至 Puter。"
       },
       "connect": {
         "title": "用 AI 編輯場景",
-        "description": "此 AI 助手透過 Puter 連接到 AI 模型。你可以在每月額度內免費使用。",
+        "description": "此 AI 助理透過 Puter 連接到 AI 模型，並提供每月免費額度。",
         "button": "連接 Puter",
         "signInHint": "使用 Google 或其他支援的帳戶登入。",
         "continueSignIn": "Puter 已就緒，請再次點選連接 Puter 以登入。",
         "manageBilling": "在 Puter 上管理帳務",
-        "externalChatbot": "或使用外部聊天機器人",
+        "externalChatbot": "也可使用外部的聊天機器人",
         "sendReminder": "傳送請求時，目前的場景、訊息和附件會透過 Puter 分享給 AI 服務供應商。"
       },
       "newChat": "新對話",
@@ -841,29 +842,31 @@
         "switchAccount": "切換帳戶",
         "signOut": "登出",
         "model": "模型",
-        "resetModel": "還原預設模型",
+        "chooseModel": "選擇模型",
+        "resetModel": "還原為預設模型",
+        "expensiveModelHint": "此模型可能會很快用完你的每月額度。",
         "inputPriceHint": "輸入成本以預設模型為基準。",
         "catalogUnavailable": "無法載入 Puter 模型清單。",
         "retry": "重試",
-        "noticeTitle": "Puter 用量",
-        "notice": "AI 請求與你使用的其他應用程式共用 Puter 額度。意外送出的請求可能耗用剩餘額度。如果你購買了點數，也可能用到這些點數。",
+        "noticeTitle": "Puter 額度說明",
+        "notice": "此助理與你連接到 Puter 帳戶的其他應用程式共用每月 Puter 額度。建議定期查看 Puter 用量，以防止軟體的問題造成意外的額度消耗。",
         "dismiss": "關閉"
       },
       "signOutError": "無法登出 Puter。",
       "starters": {
         "heading": "請求範例",
         "concrete": {
-          "pointSourceGrid": "建立一個點光源陣列模組",
-          "pentagonalGlass": "建立一個正五邊形透光物模組"
+          "pointSourceGrid": "建立二維點光源陣列模組",
+          "regularPolygonalMirror": "建立正多邊形反射鏡模組"
         },
         "groupObjects": "將{{slot}}轉換為模組",
         "objectsSlot": "場景中的物件",
         "addParameter": "在 {{module}} 模組中新增{{slot}}",
-        "parameterSlot": "一個參數",
+        "parameterSlot": "參數",
         "propertySlot": "屬性",
-        "parameterReplacement": "一個用於控制{{property}}的參數",
+        "parameterReplacement": "用於控制{{property}}的參數",
         "image": "搭建{{slot}}中的光學系統",
-        "imageSlot": "一張圖片",
+        "imageSlot": "附件圖片",
         "imagePrompt": "搭建附件圖片中的光學系統"
       },
       "chat": {
@@ -872,12 +875,12 @@
         "restoreAndEdit": "還原並編輯",
         "confirmRestore": "要將場景還原到傳送此訊息之前嗎？",
         "repairRequest": "修正場景錯誤",
-        "invalidScene": "無效場景",
+        "invalidScene": "場景無效",
         "sceneEdited": "已編輯場景",
         "thinking": "正在思考"
       },
       "composer": {
-        "largeSceneHint": "目前的場景較大，AI 編輯可能會使用更多 Puter 額度。如果你要建立獨立模組，可以考慮先在新場景中建立，再將模組匯入目前的場景。",
+        "largeSceneHint": "目前的場景較大，AI 編輯可能會使用更多 Puter 額度。如果你要建立獨立模組，可以考慮先在新場景中建立，再將模組匯入到目前的場景。",
         "proposalRepairHint": "AI 傳回了無效的場景。點選傳送以要求修正結果。",
         "repairHint": "點選傳送以要求修正場景錯誤。",
         "message": "訊息",

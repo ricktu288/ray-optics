@@ -39,6 +39,7 @@
           </div>
           <p v-else class="ai-panel-note">{{ $t(checkingAccount ? 'simulator:sidebar.ai.account.checking' : 'simulator:sidebar.ai.account.unavailable') }}</p>
           <p class="ai-panel-note">{{ $t('simulator:sidebar.ai.account.purchasedCredits') }}</p>
+          <p class="ai-panel-note">{{ $t('simulator:sidebar.ai.account.notice') }}</p>
           <div class="ai-panel-actions">
             <button type="button" class="ai-panel-button" :disabled="busy || checkingAccount"
               @click="refreshAccount">{{ $t('simulator:sidebar.ai.account.refresh') }}</button>
@@ -66,17 +67,25 @@
               <span v-if="referenceInputPrice > 0" class="ai-panel-note">
                 {{ $t('simulator:sidebar.ai.account.inputPriceHint') }}
               </span>
-              <select :value="modelId" class="form-select form-select-sm" @change="selectModel($event.target.value)">
+              <select :value="modelId" class="form-select form-select-sm"
+                :aria-describedby="hasExpensiveModel ? 'ai-expensive-model-hint' : undefined"
+                @change="selectModel($event.target.value)">
+                <option v-if="!modelId" value="" disabled>{{ $t('simulator:sidebar.ai.account.chooseModel') }}</option>
                 <option v-for="model in models" :key="model.id" :value="model.id">
                   {{ modelOptionLabel(model) }}
                 </option>
               </select>
             </label>
+            <p v-if="hasExpensiveModel" id="ai-expensive-model-hint" class="ai-warning-hint" role="status">
+              {{ $t('simulator:sidebar.ai.account.expensiveModelHint') }}
+            </p>
           </fieldset>
           <div class="ai-panel-actions">
-            <button type="button" class="ai-panel-button" :disabled="busy"
+            <button type="button" class="ai-panel-button" :disabled="busy || !defaultModelId"
               @click="selectModel('')">{{ $t('simulator:sidebar.ai.account.resetModel') }}</button>
           </div>
+          <a class="ai-connect-link" :href="externalChatbotUrl"
+            target="_blank" rel="noopener noreferrer">{{ $t('simulator:sidebar.ai.connect.externalChatbot') }}</a>
           <p v-if="catalogUnavailable" class="ai-panel-note">
             {{ $t('simulator:sidebar.ai.account.catalogUnavailable') }}
             <button type="button" class="ai-panel-button" :disabled="busy"
@@ -91,7 +100,7 @@
           <button type="button" class="btn btn-sm ai-connect-button"
             :disabled="busy" @click="connect()">{{ $t('simulator:sidebar.ai.connect.button') }}</button>
           <p class="ai-connect-sign-in">{{ $t('simulator:sidebar.ai.connect.signInHint') }}</p>
-          <a class="ai-connect-link ai-external-chatbot" href="https://github.com/ricktu288/ray-optics/tree/master/ai-tools"
+          <a class="ai-connect-link ai-external-chatbot" :href="externalChatbotUrl"
             target="_blank" rel="noopener noreferrer">{{ $t('simulator:sidebar.ai.connect.externalChatbot') }}</a>
         </section>
         <template v-else-if="connected">
@@ -199,10 +208,14 @@
       <p v-if="connected && (proposalRepair || hasSceneErrors)" id="ai-repair-hint" class="ai-composer-hint ai-repair-hint">
         {{ $t(proposalRepair ? 'simulator:sidebar.ai.composer.proposalRepairHint' : 'simulator:sidebar.ai.composer.repairHint') }}
       </p>
-      <p v-if="hasLargeScene" id="ai-large-scene-hint" class="ai-composer-hint ai-large-scene-hint">
+      <p v-if="hasLargeScene" id="ai-large-scene-hint" class="ai-composer-hint ai-warning-hint">
         {{ $t('simulator:sidebar.ai.composer.largeSceneHint') }}
       </p>
       <p v-if="error" class="ai-composer-hint ai-repair-hint" role="alert">{{ error }}</p>
+      <p v-else-if="connected && !selectedModel && (models.length || catalogUnavailable)"
+        class="ai-composer-hint ai-repair-hint" role="alert">
+        {{ $t('simulator:sidebar.ai.errors.modelUnavailable') }}
+      </p>
       <span v-if="connected && textOnly" class="small ai-composer-hint">{{ $t('simulator:sidebar.ai.composer.textOnly') }}</span>
     </form>
   </section>
@@ -219,8 +232,10 @@ import { applyTextareaAutoResize } from '../../utils/textareaAutoResize'
 import { app } from '../../services/app'
 import SettingsIcon from '../SettingsIcon.vue'
 
+const externalChatbotUrl = 'https://github.com/ricktu288/ray-optics/tree/master/ai-tools'
+
 const {
-  connected, checkingAccount, username, allowance, models, modelId,
+  connected, checkingAccount, username, allowance, models, modelId, defaultModelId,
   catalogUnavailable, selectedModel, referenceInputPrice,
   refreshAccount, refreshModels, selectModel
 } = puter
@@ -283,6 +298,14 @@ const usd = new Intl.NumberFormat(i18next.resolvedLanguage, {
   style: 'currency', currency: 'USD', maximumFractionDigits: 8
 })
 const rateMultiplier = new Intl.NumberFormat(i18next.resolvedLanguage, { maximumSignificantDigits: 3 })
+
+const hasExpensiveModel = computed(() => {
+  const total = allowance.value
+  const inputPrice = selectedModel.value?.inputPrice
+  if (total?.unit !== 'credits' || !(total.monthUsageAllowance > 0)
+      || inputPrice == null || !(referenceInputPrice.value > 0)) return false
+  return (inputPrice / referenceInputPrice.value) / total.monthUsageAllowance > 0.015
+})
 
 function modelOptionLabel(model) {
   if (model.inputPrice == null || !(referenceInputPrice.value > 0)) return model.name
@@ -349,9 +372,9 @@ async function signOut() {
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 const composerDisabled = computed(() => !connected.value || busy.value)
-const textOnly = computed(() => selectedModel.value.acceptsImage === false)
+const textOnly = computed(() => selectedModel.value?.acceptsImage === false)
 const attachDisabled = computed(() => composerDisabled.value || textOnly.value)
-const sendDisabled = computed(() => composerDisabled.value || (!draft.value.trim() && !hasSceneErrors.value && !proposalRepair.value)
+const sendDisabled = computed(() => composerDisabled.value || !selectedModel.value || (!draft.value.trim() && !hasSceneErrors.value && !proposalRepair.value)
   || (attachments.value.length > 0 && textOnly.value))
 const previews = ref([])
 const starters = ref([])
@@ -1206,7 +1229,7 @@ watch([() => turns.value.length, pendingTurn], async () => {
 }
 
 .ai-repair-hint,
-.ai-large-scene-hint {
+.ai-warning-hint {
   margin: 0;
   font-size: 11px;
 }
@@ -1215,7 +1238,7 @@ watch([() => turns.value.length, pendingTurn], async () => {
   color: #ffa2a2;
 }
 
-.ai-large-scene-hint {
+.ai-warning-hint {
   color: #e6c45d;
 }
 

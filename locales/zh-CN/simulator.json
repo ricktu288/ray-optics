@@ -814,6 +814,7 @@
         "missingScene": "模型未返回场景 JSON。",
         "insufficientCredit": "此请求超出你的 Puter 可用额度。请尝试费用较低的模型，或前往 Puter 管理计费。",
         "puterReply": "Puter 无法回复，请重试。",
+        "modelUnavailable": "所选模型不可用。请在 AI 设置中选择模型。",
         "connectPuter": "无法连接到 Puter。"
       },
       "connect": {
@@ -841,12 +842,14 @@
         "switchAccount": "切换账户",
         "signOut": "退出登录",
         "model": "模型",
+        "chooseModel": "选择模型",
         "resetModel": "恢复默认模型",
+        "expensiveModelHint": "此模型可能会很快用完你的每月额度。",
         "inputPriceHint": "输入成本以默认模型为基准。",
         "catalogUnavailable": "无法加载 Puter 模型列表。",
         "retry": "重试",
-        "noticeTitle": "Puter 用量",
-        "notice": "AI 请求与你使用的其他应用共享 Puter 额度。意外发出的请求可能消耗剩余额度。如果你购买了点数，也可能用到这些点数。",
+        "noticeTitle": "Puter 额度说明",
+        "notice": "此助手与你连接到 Puter 账户的其他应用共享每月 Puter 额度。建议定期查看 Puter 用量，以便发现软件问题可能导致的意外额度消耗。",
         "dismiss": "关闭"
       },
       "signOutError": "无法退出 Puter。",
@@ -854,7 +857,7 @@
         "heading": "请求示例",
         "concrete": {
           "pointSourceGrid": "创建一个点光源阵列模块",
-          "pentagonalGlass": "创建一个正五边形透光物模块"
+          "regularPolygonalMirror": "创建一个正多边形反射镜模块"
         },
         "groupObjects": "将{{slot}}转换为模块",
         "objectsSlot": "场景中的对象",

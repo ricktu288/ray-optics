@@ -815,6 +815,7 @@
         "missingScene": "The model did not return scene JSON.",
         "insufficientCredit": "This request exceeds your available Puter credit. Try a cheaper model or manage billing on Puter.",
         "puterReply": "Puter could not answer. Try again.",
+        "modelUnavailable": "The selected model is unavailable. Choose a model in AI Settings.",
         "connectPuter": "Could not connect to Puter."
       },
       "connect": {
@@ -842,12 +843,14 @@
         "switchAccount": "Switch account",
         "signOut": "Sign out",
         "model": "Model",
+        "chooseModel": "Choose a model",
         "resetModel": "Reset to default",
+        "expensiveModelHint": "This model may use up your monthly allowance quickly.",
         "inputPriceHint": "Input cost relative to the default model.",
         "catalogUnavailable": "Could not load the Puter model catalog.",
         "retry": "Retry",
-        "noticeTitle": "Puter usage",
-        "notice": "AI requests use the same Puter allowance you use in other apps. Unintended requests could reduce what you have left. If you have paid credits, those may be used too.",
+        "noticeTitle": "Note on Puter credits",
+        "notice": "Your monthly Puter allowance is shared between this assistant and any other apps you connect to your Puter account. We recommend checking your Puter usage regularly in case a software issue leads to unintended credit use.",
         "dismiss": "Dismiss"
       },
       "signOutError": "Could not sign out of Puter.",
@@ -855,7 +858,7 @@
         "heading": "Example requests",
         "concrete": {
           "pointSourceGrid": "Make a module for a grid of point sources",
-          "pentagonalGlass": "Make a module for a regular pentagonal glass"
+          "regularPolygonalMirror": "Make a module for a regular polygonal mirror"
         },
         "groupObjects": "Turn {{slot}} into a module",
         "objectsSlot": "objects in the scene",

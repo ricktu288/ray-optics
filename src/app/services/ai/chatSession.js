@@ -2,6 +2,14 @@ import i18next from 'i18next'
 import { ref, shallowRef } from 'vue'
 import { applySceneEdit, currentScene, restoreScene, InvalidSceneProposalError, sceneEditTool, systemPrompt } from './sceneAssistant'
 
+function truncateDiagnostic(text) {
+  const limit = 4_000
+  if (text.length <= limit) return text
+  const marker = '\n… [middle of diagnostic omitted] …\n'
+  const head = 2_500
+  return text.slice(0, head) + marker + text.slice(-(limit - head - marker.length))
+}
+
 export function createChatSession(provider) {
   const turns = ref([])
   const draft = ref('')
@@ -66,11 +74,11 @@ export function createChatSession(provider) {
       ? rejected.request
         + (message ? `\n\nAdditional user instructions:\n${message}` : '')
       : repair
-      ? `Fix the following scene error(s). Preserve unrelated scene content.\n\n${repairErrors.join('\n')}`
+      ? `Fix the following scene error(s). Preserve unrelated scene content.\n\n${truncateDiagnostic(repairErrors.join('\n'))}`
         + (message ? `\n\nAdditional user instructions:\n${message}` : '')
       : message
     const prompt = rejected
-      ? `Fix the invalid scene proposal returned for the previous request. Preserve the intended edit and return complete valid scene JSON.\n\nOriginal request:\n${request}\n\nValidation error:\n${rejected.error}\n\nRejected scene JSON:\n${rejected.json}`
+      ? `Fix the invalid scene proposal returned for the previous request. Preserve the intended edit and return complete valid scene JSON.\n\nOriginal request:\n${request}\n\nValidation error:\n${truncateDiagnostic(rejected.error)}\n\nRejected scene JSON:\n${rejected.json}`
       : request
     if (!prompt || pendingTurn.value) return
     const id = ++requestId

@@ -14,10 +14,10 @@ const connected = ref(false)
 const checkingAccount = ref(false)
 const username = ref('')
 const allowance = ref(null)
-const models = ref(fallbackModels)
-const modelId = ref(fallbackModels[0].id)
+const models = ref([])
+const modelId = ref('')
 const referenceInputPrice = ref(null)
-const defaultModelId = ref(fallbackModels[0].id)
+const defaultModelId = ref('')
 const catalogUnavailable = ref(false)
 const selectedModel = computed(() => models.value.find(model => model.id === modelId.value))
 let accountRequest = 0
@@ -92,9 +92,9 @@ async function refreshModels() {
       return
     }
     const preferredId = usePreferencesStore().aiModel.value
-    defaultModelId.value = defaultId || available.keys().next().value
+    defaultModelId.value = defaultId ?? ''
     referenceInputPrice.value = available.get(defaultModelId.value)?.inputPrice ?? null
-    modelId.value = available.has(preferredId) ? preferredId : defaultModelId.value
+    modelId.value = preferredId ? (available.has(preferredId) ? preferredId : '') : defaultModelId.value
     models.value = [...available.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
     catalogUnavailable.value = false
   } catch {
@@ -176,6 +176,7 @@ function imageDataUrl(image) {
 export async function complete({ messages, tool, images, signal }) {
   try {
     const model = selectedModel.value
+    if (!model) throw new Error(i18next.t('simulator:sidebar.ai.errors.modelUnavailable'))
     if (images.length) {
       if (model.acceptsImage === false) throw new Error(i18next.t('simulator:sidebar.ai.errors.imageUnsupported'))
       const imageParts = await Promise.all(images.map(async image => ({
@@ -228,7 +229,7 @@ export async function complete({ messages, tool, images, signal }) {
 }
 
 export {
-  connected, checkingAccount, username, allowance, models, modelId,
+  connected, checkingAccount, username, allowance, models, modelId, defaultModelId,
   catalogUnavailable, selectedModel, referenceInputPrice,
   refreshAccount, refreshModels, selectModel
 }
