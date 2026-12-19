@@ -952,7 +952,32 @@
         }
       }
     },
-    "usingAI": "ប្រើ AI"
+    "usingAI": "ប្រើ AI",
+    "ai": {
+      "composer": {
+        "send": "ផ្ញើ",
+        "cancelSend": "បញ្ឈប់",
+        "attachImages": "បញ្ចូលរូបភាព",
+        "removeImage": "លុបរូប \" {{name}}\"",
+        "message": "សារ"
+      },
+      "chat": {
+        "thinking": "កំពុងគិត",
+        "assistant": "AI",
+        "you": "អ្នក"
+      },
+      "starters": {
+        "imageSlot": "រូបភាព",
+        "parameterReplacement": "តម្លៃរបស់ {{property}}",
+        "parameterSlot": "តម្លៃ"
+      },
+      "account": {
+        "resetModel": "កំណត់ឡើងវិញ",
+        "switchAccount": "ប្ដូរគណនី",
+        "settings": "ការកំណត់"
+      },
+      "newChat": "ការសន្ទនាថ្មី"
+    }
   },
   "simulatorControls": {
     "refreshScene": {
